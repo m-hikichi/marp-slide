@@ -1,575 +1,617 @@
 ---
 marp: true
-theme: gaia
-header: ""
-footer: ""
+theme: default
 size: 16:9
 paginate: true
 html: true
 style: |
-
   /* ============================================================
-     DESIGN TOKENS
+     presentation-starter — 既定デザインリファレンス
+     - 生成時はこの style ブロックを「丸ごと」転記する（削らない）
+     - 色・フォント・サイズは必ず下のトークン（CSS 変数）を使う。
+       本文側で新しい色コード・inline style・未定義クラスを
+       作ってはいけない（reviewer G12 が fail にする）
      ============================================================ */
 
+  /* ==== TOKENS ==================================================
+     可視色は primary / accent + ニュートラルの 3〜4 色ルール。
+     good / warn は表・比較の可否表現のみに最小限使う。 */
   :root {
-    --bg-main: #0b1324;
-    --bg-deep: #060c17;
-    --bg-hero: #07111f;
-    --bg-card: rgba(13, 24, 43, 0.88);
-    --bg-soft: rgba(16, 29, 50, 0.66);
-    --bg-flat: rgba(255, 255, 255, 0.04);
-    --accent: #43d3ff;
-    --accent-soft: #b4f3ff;
-    --accent-gold: #ffbf47;
-    --accent-mint: #35d399;
-    --accent-warn: #ff8a7d;
-    --accent-purple: #a78bfa;
-    --text-main: #f8fbff;
-    --text-sub: #d4deee;
-    --text-muted: #91a0bc;
-    --border-soft: rgba(156, 214, 255, 0.16);
-    --border-quiet: rgba(255, 255, 255, 0.08);
-    --radius-lg: 22px;
-    --radius-md: 16px;
-    --radius-sm: 10px;
-    --shadow-card: 0 14px 30px rgba(0, 0, 0, 0.22);
-    --shadow-panel: 0 10px 20px rgba(0, 0, 0, 0.14);
-    --font-title: "BIZ UDPGothic", "Noto Sans CJK JP", sans-serif;
-    --font-body: "Noto Sans CJK JP", sans-serif;
+    --c-primary:      #1B4965;
+    --c-primary-dark: #12334A;
+    --c-primary-soft: #E4EEF5;
+    --c-accent:       #E9A13B;
+    --c-accent-deep:  #B4700E;
+    --c-good:         #3E8E5A;
+    --c-warn:         #C25450;
+    --c-ink:          #22313A;
+    --c-sub:          #5D6D78;
+    --c-line:         #D9E1E7;
+    --c-surface:      #F3F6F8;
+    --c-bg:           #FFFFFF;
+    --fs-note:  16px;
+    --fs-body:  24px;
+    --fs-h3:    26px;
+    --fs-h2:    30px;
+    --fs-title: 40px;
+    --fs-hero:  54px;
+    --fs-stat:  84px;
   }
 
-  /* ============================================================
-     BASE SECTION
-     ============================================================ */
-
+  /* ==== BASE ==================================================== */
   section {
-    justify-content: start;
-    position: relative;
-    padding: 76px 80px 100px;
-    background:
-      radial-gradient(circle at top right, rgba(67, 211, 255, 0.07) 0, rgba(67, 211, 255, 0) 32%),
-      linear-gradient(180deg, #101b31 0%, #091220 100%);
-    color: var(--text-main);
-    font-family: var(--font-body);
-    font-size: 27px;
-    line-height: 1.48;
+    font-family: 'Noto Sans CJK JP', 'Noto Sans JP', 'BIZ UDPGothic',
+                 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+    font-size: var(--fs-body);
+    line-height: 1.75;
+    letter-spacing: 0.01em;
+    color: var(--c-ink);
+    background: var(--c-bg);
+    padding: 56px 72px 72px;
+    justify-content: flex-start;
   }
-
-  section::before {
-    content: "";
-    position: absolute;
-    inset: 16px;
-    border: 1px solid rgba(150, 196, 255, 0.06);
-    border-radius: 28px;
-    pointer-events: none;
+  section h1 {
+    font-size: var(--fs-title);
+    font-weight: 800;
+    line-height: 1.35;
+    color: var(--c-ink);
+    margin: 0 0 30px;
   }
-
-  header, footer { display: none; }
-
+  section h1::after {
+    content: '';
+    display: block;
+    width: 56px;
+    height: 5px;
+    margin-top: 14px;
+    border-radius: 3px;
+    background: var(--c-accent);
+  }
+  section h2 {
+    font-size: var(--fs-h2);
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--c-primary);
+    margin: 0 0 16px;
+  }
+  section h3 {
+    font-size: var(--fs-h3);
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--c-ink);
+    margin: 0 0 8px;
+  }
+  section p { margin: 0 0 12px; }
+  section ul, section ol { margin: 0; padding-left: 1.3em; }
+  section li { margin-bottom: 12px; }
+  section ul li::marker { color: var(--c-primary); }
+  section li li { font-size: 0.85em; color: var(--c-sub); margin: 6px 0 0; }
+  section strong { color: var(--c-primary); font-weight: 700; }
+  section em { font-style: normal; font-weight: 700; color: var(--c-accent-deep); }
+  section a { color: var(--c-primary); }
+  section blockquote {
+    border-left: 5px solid var(--c-primary);
+    background: var(--c-surface);
+    border-radius: 0 10px 10px 0;
+    margin: 12px 0;
+    padding: 14px 22px;
+    font-size: 0.9em;
+    color: var(--c-ink);
+  }
+  section blockquote p { margin: 0; }
+  section table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85em;
+    line-height: 1.5;
+  }
+  section table th, section table td { border: none; }
+  section thead th {
+    color: var(--c-primary);
+    background: none;
+    border-bottom: 3px solid var(--c-primary);
+    padding: 10px 14px;
+    text-align: left;
+    font-weight: 700;
+  }
+  section tbody td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--c-line);
+  }
+  section tbody tr:nth-child(even) { background: var(--c-surface); }
+  footer {
+    color: var(--c-sub);
+    font-size: 14px;
+    left: 72px;
+    bottom: 24px;
+  }
   section::after {
-    content: attr(data-marpit-pagination) " / " attr(data-marpit-pagination-total);
-    position: absolute;
-    right: 26px;
-    bottom: 16px;
-    font-size: 0.56em;
-    color: var(--text-muted);
+    content: attr(data-marpit-pagination) ' / ' attr(data-marpit-pagination-total);
+    color: var(--c-sub);
+    font-size: 14px;
+    font-weight: 400;
+    right: 40px;
+    bottom: 24px;
+    padding: 0;
   }
 
-  /* ============================================================
-     TYPOGRAPHY
-     ============================================================ */
-
-  h1, h2, h3 { margin: 0; font-family: var(--font-title); color: var(--text-main); }
-
-  h2 {
-    font-size: 1.52em;
-    margin-bottom: 22px;
-    padding-bottom: 14px;
-    position: relative;
-    line-height: 1.24;
-    letter-spacing: -0.01em;
+  /* ==== COMPONENTS ==============================================
+     図解・強調はすべてこの部品で組む（生 SVG や ad-hoc CSS は不可） */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    width: 100%;
+    align-items: stretch;
   }
-
-  h2::after {
-    content: "";
-    position: absolute;
-    left: 0; bottom: 0;
-    width: clamp(120px, 30%, 260px);
-    height: 3px;
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--accent), rgba(67, 211, 255, 0.16));
+  .grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 24px;
+    width: 100%;
+    align-items: stretch;
   }
-
-  h3 { font-size: 0.86em; margin-bottom: 8px; color: var(--accent-soft); }
-  p, li { color: var(--text-sub); line-height: 1.48; }
-  ul { margin: 0.28em 0 0 1em; padding: 0; }
-  li { margin: 0.18em 0; }
-  ul li::marker { color: var(--accent-soft); }
-  ul li li::marker { color: var(--text-muted); }
-  strong { color: var(--text-main); text-shadow: 0 0 12px rgba(67,211,255,0.15); }
-
-  code {
-    font-family: "Source Code Pro", "Noto Sans Mono CJK JP", monospace;
-    background: rgba(3, 10, 24, 0.94);
-    color: #dff7ff;
-    padding: 0.08em 0.24em;
-    border-radius: 6px;
-    font-size: 0.82em;
-  }
-
-  pre {
-    margin: 0.22em 0 0; padding: 16px 18px; border-radius: 18px;
-    background: rgba(3, 10, 24, 0.94); border: 1px solid var(--border-soft);
-    box-shadow: var(--shadow-card); font-size: 0.58em; line-height: 1.34;
-  }
-  pre code { background: transparent; color: inherit; padding: 0; font-size: 1em; }
-
-  /* ============================================================
-     EMOJI ICON UTILITIES
-     外部フォント不要。Docker / オフライン環境でも確実に表示。
-     ============================================================ */
-
-  .e { font-style: normal; font-size: 1em; line-height: 1; margin-right: 0.14em; vertical-align: -0.06em; }
-
-  .icon-box {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 46px; height: 46px; border-radius: 14px;
-    background: rgba(67, 211, 255, 0.12); color: var(--accent-soft);
-    border: 1px solid rgba(180, 243, 255, 0.16); flex-shrink: 0; font-size: 1.3em;
-  }
-
-  /* ============================================================
-     LAYOUT UTILITIES
-     ============================================================ */
-
-  .panel-head { display: grid; grid-template-columns: 46px 1fr; gap: 14px; align-items: start; margin-bottom: 12px; }
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-  .stack  { display: grid; gap: 16px; }
-
-  /* ============================================================
-     CARD / PANEL
-     ============================================================ */
-
   .card {
-    background: var(--bg-card); border: 1px solid var(--border-soft);
-    border-left: 4px solid var(--accent); border-radius: var(--radius-lg);
-    padding: 18px 20px; box-shadow: var(--shadow-card);
-    backdrop-filter: blur(8px);
+    background: var(--c-bg);
+    border: 1px solid var(--c-line);
+    border-radius: 14px;
+    padding: 22px 26px;
+    box-shadow: 0 2px 10px rgba(27, 73, 101, 0.06);
   }
-  .card p    { margin: 0.15em 0 0; font-size: 0.8em; }
-  .card.soft { background: var(--bg-soft); }
-  .card.gold { border-left-color: var(--accent-gold); }
-  .card.mint { border-left-color: var(--accent-mint); }
-  .card.warn { border-left-color: var(--accent-warn); }
-  .card.purple { border-left-color: var(--accent-purple); }
-
-  .content-panel { padding: 20px 22px; border-radius: var(--radius-lg); border: 1px solid var(--border-soft); }
-  .content-panel.flat { background: var(--bg-flat); border-left: 4px solid rgba(67, 211, 255, 0.45); box-shadow: none; }
-  .content-panel.dual { background: rgba(10, 20, 38, 0.82); box-shadow: var(--shadow-panel); }
-  .content-panel h3 { margin-bottom: 8px; }
-  .content-panel ul  { margin-top: 0.1em; }
-
-  /* ============================================================
-     PILLS / BANNERS / NOTES
-     ============================================================ */
-
+  .card h3 { margin-top: 0; }
+  .card p, .card ul { font-size: 0.9em; margin-bottom: 0; }
+  .card.filled { background: var(--c-surface); border-color: transparent; box-shadow: none; }
+  .card.emphasis { background: var(--c-primary); color: #fff; border-color: transparent; }
+  .card.emphasis h3, .card.emphasis strong, .card.emphasis em { color: #fff; }
   .pill {
-    display: inline-block; margin-bottom: 10px; padding: 4px 10px;
-    border-radius: 999px; background: rgba(67, 211, 255, 0.12);
-    color: var(--accent-soft); font-size: 0.52em; letter-spacing: 0.06em;
+    display: inline-block;
+    font-size: var(--fs-note);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--c-primary);
+    background: var(--c-primary-soft);
+    border-radius: 999px;
+    padding: 7px 16px;
+    letter-spacing: 0.05em;
   }
+  .pill.accent { color: #fff; background: var(--c-accent); }
+  .small { font-size: var(--fs-note); color: var(--c-sub); line-height: 1.6; }
 
-  .banner {
-    margin-top: 14px; padding: 12px 16px; border-radius: var(--radius-md);
-    background: rgba(9, 19, 38, 0.56); border: 1px solid rgba(255, 255, 255, 0.06);
-    border-left: 3px solid rgba(67, 211, 255, 0.4); color: var(--text-sub); font-size: 0.74em;
+  /* KPI を 2〜4 個横に並べる */
+  .metrics-row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 24px;
+    width: 100%;
+    margin: 12px 0;
   }
-
-  .quiet-note { margin-top: 10px; color: var(--text-muted); font-size: 0.64em; line-height: 1.45; }
-  .tiny  { color: #b8c7df; font-size: 0.56em; line-height: 1.45; }
-  .micro { color: #9aa9c4; font-size: 0.48em; line-height: 1.4; }
-
-  /* ============================================================
-     AGENDA
-     ============================================================ */
-
-  .agenda-list { display: grid; gap: 12px; margin-top: 8px; }
-  .agenda-list.two-column { grid-template-columns: 1fr 1fr; gap: 14px 16px; }
-
-  .agenda-item {
-    display: grid; grid-template-columns: 52px 1fr; gap: 14px; align-items: start;
-    padding: 14px 16px; border-radius: 18px;
-    background: rgba(10, 20, 38, 0.58); border: 1px solid var(--border-soft);
-  }
-  .agenda-item h3 { margin-bottom: 6px; }
-  .agenda-item p  { margin: 0; font-size: 0.78em; line-height: 1.32; }
-  .agenda-item .pill { margin-bottom: 8px; }
-
-  /* ============================================================
-     PROCESS FLOW
-     ============================================================ */
-
-  .flow { display: grid; gap: 28px; align-items: stretch; position: relative; }
-  .flow.cols-3 { grid-template-columns: repeat(3, 1fr); }
-  .flow.cols-4 { grid-template-columns: repeat(4, 1fr); }
-  .flow.cols-5 { grid-template-columns: repeat(5, 1fr); }
-
-  .step {
-    position: relative; background: var(--bg-card); border: 1px solid var(--border-soft);
-    border-radius: var(--radius-lg); padding: 18px 16px;
-    box-shadow: var(--shadow-card); text-align: center;
-  }
-  .step h3 { text-align: center; margin-bottom: 6px; }
-  .step p  { margin: 0; font-size: 0.76em; text-align: center; }
-
-  .step::after {
-    content: "→";
-    position: absolute; top: 50%; right: -20px; transform: translateY(-50%);
-    font-size: 1.5em; color: var(--accent-soft); z-index: 1;
-  }
-  .flow > :last-child::after { display: none; }
-
-  .step-number {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 36px; height: 36px; border-radius: 50%;
-    background: rgba(67, 211, 255, 0.18); color: var(--accent-soft);
-    font-family: var(--font-title); font-size: 0.72em; font-weight: 700; margin-bottom: 10px;
-  }
-
-  /* ============================================================
-     TIMELINE / ROADMAP
-     ============================================================ */
-
-  .timeline { display: grid; gap: 14px; }
-  .timeline.cols-3 { grid-template-columns: repeat(3, 1fr); }
-  .timeline.cols-4 { grid-template-columns: repeat(4, 1fr); }
-  .timeline.cols-5 { grid-template-columns: repeat(5, 1fr); }
-
-  .milestone {
-    background: var(--bg-card); border: 1px solid var(--border-soft);
-    border-top: 5px solid var(--accent); border-radius: var(--radius-lg);
-    padding: 18px 16px; box-shadow: var(--shadow-card);
-  }
-  .milestone.done    { border-top-color: var(--text-muted); opacity: 0.7; }
-  .milestone.current { border-top-color: var(--accent-gold); background: rgba(255, 191, 71, 0.08); box-shadow: 0 0 20px rgba(255, 191, 71, 0.12), var(--shadow-card); }
-  .milestone.future  { border-top-color: var(--accent-mint); }
-  .milestone .phase  { font-family: var(--font-title); font-size: 0.64em; color: var(--accent-soft); letter-spacing: 0.06em; margin-bottom: 8px; font-weight: 700; }
-  .milestone.current .phase { color: var(--accent-gold); }
-  .milestone.future .phase  { color: var(--accent-mint); }
-  .milestone h3 { margin-bottom: 6px; }
-  .milestone p  { margin: 0; font-size: 0.76em; }
-
-  /* ============================================================
-     BIG NUMBER
-     ============================================================ */
-
-  .big-stat {
-    font-family: var(--font-title); font-size: 4.2em; font-weight: 700; line-height: 0.92; color: var(--accent-soft); margin-bottom: 8px;
-    background: linear-gradient(135deg, var(--accent-soft), var(--accent));
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-  .big-sub  { color: var(--text-main); font-size: 0.88em; margin-bottom: 20px; }
-
-  /* ============================================================
-     QUOTE / CALLOUT
-     ============================================================ */
-
-  .quote-block {
-    position: relative; padding: 32px 36px 28px 52px; border-radius: var(--radius-lg);
-    background: rgba(10, 20, 38, 0.72); border: 1px solid var(--border-soft);
-    border-left: 5px solid var(--accent-gold); box-shadow: var(--shadow-panel);
-  }
-  .quote-block::before {
-    content: "\201C"; position: absolute; top: 16px; left: 16px;
-    font-size: 3em; color: var(--accent-gold); opacity: 0.6;
-    font-family: "Noto Serif CJK JP", serif; line-height: 1;
-  }
-  .quote-block p { font-size: 1.08em; line-height: 1.52; color: var(--text-main); font-style: italic; margin: 0; }
-  .quote-attribution { margin-top: 16px; color: var(--text-muted); font-size: 0.74em; font-style: normal; }
-  .quote-interpretation {
-    margin-top: 20px; padding: 16px 20px; border-radius: var(--radius-md);
-    background: rgba(9, 19, 38, 0.56); border-left: 3px solid var(--accent);
-    color: var(--text-sub); font-size: 0.82em;
-  }
-
-  /* ============================================================
-     COMPARE (two-column-compare)
-     ============================================================ */
-
-  .compare-panel { padding: 20px 22px; border-radius: var(--radius-lg); border: 1px solid var(--border-soft); min-height: 240px; }
-  .compare-panel.before { background: rgba(255, 138, 125, 0.06); border-top: 5px solid var(--accent-warn); }
-  .compare-panel.after  { background: rgba(53, 211, 153, 0.06); border-top: 5px solid var(--accent-mint); }
-  .compare-label {
-    display: inline-block; padding: 4px 14px; border-radius: 999px;
-    font-size: 0.54em; font-weight: 700; letter-spacing: 0.1em; margin-bottom: 14px;
-  }
-  .compare-panel.before .compare-label { background: rgba(255, 138, 125, 0.2); color: var(--accent-warn); }
-  .compare-panel.after .compare-label  { background: rgba(53, 211, 153, 0.2); color: var(--accent-mint); }
-  .compare-panel h3 { margin-bottom: 8px; }
-  .compare-panel ul  { margin-top: 0.1em; }
-
-  /* ============================================================
-     TABLE
-     ============================================================ */
-
-  table { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: var(--radius-md); overflow: hidden; font-size: 0.78em; }
-  th { background: rgba(67,211,255,0.1); color: var(--accent-soft); font-family: var(--font-title); font-weight: 700; text-align: left; padding: 12px 16px; border-bottom: 2px solid var(--border-soft); }
-  td { padding: 10px 16px; border-bottom: 1px solid var(--border-quiet); color: var(--text-sub); }
-  tr:last-child td { border-bottom: none; }
-  tr:hover td { background: rgba(255,255,255,0.02); }
-
-  /* ============================================================
-     KEY INSIGHT CALLOUT
-     ============================================================ */
-
-  .key-insight {
-    position: relative; margin-top: 16px; padding: 18px 22px 18px 56px;
-    border-radius: var(--radius-lg); background: rgba(67,211,255,0.06);
-    border: 1px solid rgba(67,211,255,0.2); box-shadow: 0 0 24px rgba(67,211,255,0.06);
-  }
-  .key-insight::before {
-    content: "💡"; position: absolute; left: 18px; top: 18px; font-size: 1.2em;
-  }
-  .key-insight strong { color: var(--accent-soft); }
-  .key-insight p { margin: 0; font-size: 0.86em; color: var(--text-sub); }
-
-  /* ============================================================
-     METRICS ROW
-     ============================================================ */
-
-  .metrics-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; }
   .metric {
-    text-align: center; padding: 20px 14px; border-radius: var(--radius-lg);
-    background: var(--bg-card); border: 1px solid var(--border-soft);
-    box-shadow: var(--shadow-panel);
+    background: var(--c-surface);
+    border-radius: 14px;
+    padding: 24px 20px 20px;
+    text-align: center;
   }
   .metric .value {
-    font-family: var(--font-title); font-size: 2.4em; font-weight: 700;
-    color: var(--accent-soft); line-height: 1;
+    display: block;
+    font-size: 52px;
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--c-primary);
   }
-  .metric .label { font-size: 0.68em; color: var(--text-muted); margin-top: 8px; }
-  .metric .change { font-size: 0.6em; margin-top: 4px; }
-  .metric .change.up { color: var(--accent-mint); }
-  .metric .change.down { color: var(--accent-warn); }
+  .metric .unit { font-size: 0.45em; font-weight: 700; margin-left: 2px; }
+  .metric .label { display: block; margin-top: 8px; font-size: var(--fs-note); color: var(--c-sub); }
+  .metric.highlight { background: var(--c-primary); }
+  .metric.highlight .value, .metric.highlight .label { color: #fff; }
 
-  /* ============================================================
-     CHECKLIST
-     ============================================================ */
-
-  .checklist { list-style: none; padding-left: 0; }
-  .checklist li { position: relative; padding-left: 32px; margin: 0.3em 0; }
-  .checklist li::before { content: "☐"; position: absolute; left: 0; color: var(--text-muted); font-size: 1.1em; }
-  .checklist li.done::before { content: "☑"; color: var(--accent-mint); }
-  .checklist li.done { color: var(--text-muted); text-decoration: line-through; text-decoration-color: var(--text-muted); }
-
-  /* ============================================================
-     HIGHLIGHT TEXT UTILITIES
-     ============================================================ */
-
-  .highlight {
-    display: inline; padding: 2px 8px; border-radius: 6px;
-    background: rgba(67,211,255,0.12); color: var(--accent-soft);
+  /* 1 つの数字を主役にする */
+  .big-stat { text-align: center; margin: 8px auto 0; }
+  .big-stat .value {
+    display: block;
+    font-size: var(--fs-stat);
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--c-primary);
   }
-  .highlight.gold { background: rgba(255,191,71,0.12); color: var(--accent-gold); }
-  .highlight.mint { background: rgba(53,211,153,0.12); color: var(--accent-mint); }
+  .big-stat .unit { font-size: 0.4em; font-weight: 700; margin-left: 4px; }
+  .big-stat .label { display: block; margin-top: 12px; font-size: var(--fs-body); color: var(--c-sub); }
 
-  /* ============================================================
-     DIVIDER
-     ============================================================ */
-
-  .divider {
-    border: none; height: 1px; margin: 16px 0;
-    background: linear-gradient(90deg, transparent, var(--border-soft), transparent);
+  /* プロセス図（3〜5 ステップ、矢印は CSS が描く） */
+  .steps { display: flex; gap: 56px; width: 100%; margin: 16px 0; }
+  .step {
+    position: relative;
+    flex: 1;
+    background: var(--c-surface);
+    border-radius: 14px;
+    padding: 24px 24px 20px;
   }
-
-  /* ============================================================
-     ARCHITECTURE DIAGRAM
-     ============================================================ */
-
-  .arch-grid { display: grid; gap: 20px; align-items: center; }
-  .arch-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
-  .arch-node {
-    background: var(--bg-card); border: 1px solid var(--border-soft);
-    border-radius: var(--radius-lg); padding: 16px; text-align: center;
-    box-shadow: var(--shadow-card);
+  .step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: -38px;
+    transform: translateY(-50%);
+    border-left: 18px solid var(--c-primary);
+    border-top: 12px solid transparent;
+    border-bottom: 12px solid transparent;
   }
-  .arch-node.primary { border-color: var(--accent); background: rgba(67,211,255,0.08); }
-  .arch-node h3 { text-align: center; margin-bottom: 4px; }
-  .arch-node p { margin: 0; font-size: 0.72em; text-align: center; }
-  .arch-arrow { text-align: center; color: var(--accent-soft); font-size: 1.6em; }
-
-  /* ============================================================
-     ARCHETYPE OVERRIDES
-     ============================================================ */
-
-  section.title-hero, section.section-divider {
-    background:
-      radial-gradient(circle at top right, rgba(67, 211, 255, 0.12) 0, rgba(67, 211, 255, 0) 34%),
-      radial-gradient(circle at bottom left, rgba(255, 191, 71, 0.1) 0, rgba(255, 191, 71, 0) 26%),
-      linear-gradient(135deg, #112347 0%, #09152a 42%, #050c18 100%);
+  .step .step-no {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    background: var(--c-primary);
+    color: #fff;
+    font-weight: 800;
+    font-size: 20px;
+    margin-bottom: 12px;
   }
+  .step h3 { margin: 0 0 6px; }
+  .step p { margin: 0; font-size: var(--fs-note); color: var(--c-sub); line-height: 1.6; }
 
-  section.title-hero { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
-  section.title-hero h1 { font-size: 1.72em; line-height: 1.14; margin-bottom: 18px; }
-  section.title-hero h2 { padding-bottom: 0; margin-bottom: 0; color: var(--text-sub); font-size: 0.82em; max-width: 1080px; margin-left: auto; margin-right: auto; }
-  section.title-hero h2::after { display: none; }
-  section.title-hero .hero-note { margin-top: 24px; color: var(--text-muted); font-size: 0.68em; }
+  /* タイムライン（3〜5 マイルストーン、現在は .is-now） */
+  .timeline {
+    display: flex;
+    gap: 32px;
+    width: 100%;
+    position: relative;
+    margin: 28px 0 8px;
+    padding-top: 30px;
+  }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: 8px;
+    right: 8px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--c-line);
+  }
+  .t-item { flex: 1; position: relative; }
+  .t-item::before {
+    content: '';
+    position: absolute;
+    top: -30px;
+    left: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--c-bg);
+    border: 4px solid var(--c-primary);
+  }
+  .t-item.is-now::before { background: var(--c-accent); border-color: var(--c-accent); }
+  .t-item h3 { margin: 10px 0 4px; }
+  .t-item p { margin: 0; font-size: var(--fs-note); color: var(--c-sub); }
+
+  /* 構成図（3〜6 ノード + 1 本の主たる流れ） */
+  .arch {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin: 32px 0 16px;
+  }
+  .node {
+    border: 2.5px solid var(--c-primary);
+    border-radius: 12px;
+    background: var(--c-bg);
+    padding: 20px 30px;
+    text-align: center;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  .node span {
+    display: block;
+    font-size: var(--fs-note);
+    font-weight: 400;
+    color: var(--c-sub);
+    margin-top: 4px;
+  }
+  .node.hub { background: var(--c-primary); color: #fff; }
+  .node.hub span { color: rgba(255, 255, 255, 0.8); }
+  .arrow {
+    position: relative;
+    width: 64px;
+    height: 3px;
+    background: var(--c-primary);
+    margin: 0 6px;
+    flex: none;
+  }
+  .arrow::after {
+    content: '';
+    position: absolute;
+    right: -1px;
+    top: 50%;
+    transform: translateY(-50%);
+    border-left: 12px solid var(--c-primary);
+    border-top: 8px solid transparent;
+    border-bottom: 8px solid transparent;
+  }
+  .arch-note { text-align: center; font-size: var(--fs-note); color: var(--c-sub); margin-top: 12px; }
+
+  /* BEFORE / AFTER 比較 */
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    width: 100%;
+    align-items: stretch;
+  }
+  .compare .col {
+    border: 1px solid var(--c-line);
+    border-radius: 14px;
+    background: var(--c-bg);
+    padding: 0 0 18px;
+    overflow: hidden;
+  }
+  .compare .col-label {
+    display: block;
+    text-align: center;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: 0.12em;
+    color: #fff;
+    background: var(--c-sub);
+    padding: 10px 0;
+    margin-bottom: 18px;
+  }
+  .compare .after { border: 2px solid var(--c-primary); }
+  .compare .after .col-label { background: var(--c-primary); }
+  .compare .col ul { padding: 0 26px 0 46px; margin: 0; }
+  .compare .col li { font-size: 0.9em; margin-bottom: 10px; }
+
+  /* クロージングのアクションリスト（2〜4 個、担当か期限を必ず書く） */
+  .cta-list { display: grid; gap: 18px; width: 100%; margin-top: 8px; }
+  .cta {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    background: var(--c-surface);
+    border-radius: 14px;
+    padding: 20px 26px;
+  }
+  .cta .cta-no {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    background: var(--c-accent);
+    color: #fff;
+    font-weight: 800;
+    font-size: 20px;
+    margin-top: 2px;
+  }
+  .cta .cta-body { line-height: 1.6; }
+  .cta .cta-body p { margin: 0; }
+  .cta .cta-meta { display: inline-block; font-size: var(--fs-note); color: var(--c-sub); margin-top: 2px; }
+
+  /* ==== ARCHETYPES ============================================== */
+  /* title-hero: 表紙 */
+  section.title-hero {
+    background: linear-gradient(135deg, var(--c-primary) 0%, var(--c-primary-dark) 100%);
+    color: #fff;
+    justify-content: center;
+    padding: 96px;
+  }
+  section.title-hero h1 {
+    color: #fff;
+    font-size: var(--fs-hero);
+    line-height: 1.3;
+    margin-bottom: 8px;
+  }
+  section.title-hero h1::after { width: 72px; }
+  section.title-hero h2 {
+    color: rgba(255, 255, 255, 0.85);
+    font-weight: 500;
+    margin-top: 20px;
+  }
+  section.title-hero .meta {
+    position: absolute;
+    left: 96px;
+    bottom: 64px;
+    font-size: var(--fs-note);
+    color: rgba(255, 255, 255, 0.7);
+    letter-spacing: 0.04em;
+  }
+  section.title-hero footer { display: none; }
   section.title-hero::after { display: none; }
 
-  section.agenda-overview h2 { margin-bottom: 20px; }
-  section.agenda-overview .banner, section.title-content .banner { background: rgba(9, 19, 38, 0.44); }
-
-  section.title-content .content-panel.flat { max-width: 980px; }
-  section.two-column-content .content-panel.dual { min-height: 240px; }
-
-  section.section-divider { justify-content: center; align-items: flex-start; padding: 86px 96px; text-align: left; }
-  section.section-divider::after { display: none; }
-  section.section-divider h2 { font-size: 2.4em; margin-bottom: 12px; }
-  section.section-divider h2::after { width: clamp(160px, 28%, 220px); height: 5px; background: linear-gradient(90deg, var(--accent-gold), rgba(255, 191, 71, 0.14)); }
-  section.section-divider .section-kicker {
-    display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px;
-    padding: 6px 14px; border-radius: 999px; background: rgba(255, 191, 71, 0.16);
-    color: #ffe1a8; font-size: 0.54em; font-weight: 700; letter-spacing: 0.14em;
+  /* agenda-overview: 目次（聞き手の助けになる場合のみ使う） */
+  section.agenda-overview ol {
+    list-style: none;
+    counter-reset: agenda;
+    padding: 0;
+    margin: 12px 0 0;
+    width: 100%;
   }
-  section.section-divider .subline { max-width: 880px; font-size: 0.94em; color: var(--text-main); }
-  section.section-divider .section-note {
-    margin-top: 22px; max-width: 820px; padding: 14px 18px;
-    border-left: 4px solid var(--accent-gold); border-radius: var(--radius-md);
-    background: rgba(9, 19, 38, 0.68); color: var(--text-sub); font-size: 0.72em;
+  section.agenda-overview ol > li {
+    counter-increment: agenda;
+    display: flex;
+    align-items: baseline;
+    gap: 22px;
+    padding: 18px 8px;
+    margin: 0;
+    border-bottom: 1px solid var(--c-line);
+    font-size: var(--fs-h3);
+    font-weight: 500;
+  }
+  section.agenda-overview ol > li::before {
+    content: counter(agenda, decimal-leading-zero);
+    font-size: var(--fs-h2);
+    font-weight: 800;
+    color: var(--c-primary);
+    line-height: 1;
   }
 
-  section.big-number { justify-content: center; }
+  /* section-divider: 章区切り（見出しは章ラベルでよい） */
+  section.section-divider {
+    background: var(--c-surface);
+    justify-content: center;
+    padding: 96px;
+  }
+  section.section-divider .chapter {
+    font-size: 110px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--c-primary);
+    opacity: 0.18;
+    letter-spacing: 0.02em;
+    margin-bottom: 4px;
+  }
+  section.section-divider h1 { font-size: var(--fs-hero); margin-bottom: 4px; }
+  section.section-divider h1::after { width: 72px; }
+  section.section-divider h2 { color: var(--c-sub); font-weight: 500; margin-top: 14px; }
+
+  /* title-content: 標準スライド（基本レイアウトのまま） */
+  section.title-content { }
+
+  /* assertion-evidence: 左に根拠 bullet、右に視覚要素 1 つ */
+  section.assertion-evidence .grid-2 {
+    grid-template-columns: 1.05fr 0.95fr;
+    align-items: center;
+  }
+  section.assertion-evidence .evidence {
+    background: var(--c-surface);
+    border-radius: 14px;
+    padding: 36px 24px;
+    text-align: center;
+  }
+
+  /* two-column-compare: .compare 部品を使う */
+  section.two-column-compare { }
+
+  /* two-column-content: .grid-2 + .card を使う */
+  section.two-column-content { }
+
+  /* process-flow: .steps 部品を使う */
+  section.process-flow .steps { margin-top: 28px; }
+
+  /* timeline-roadmap: .timeline 部品を使う */
+  section.timeline-roadmap { }
+
+  /* big-number: 数字 1 つを主役に */
+  section.big-number { justify-content: center; text-align: center; }
+  section.big-number h1 { margin-bottom: 44px; }
+  section.big-number h1::after { margin-left: auto; margin-right: auto; }
+  section.big-number .stat-insight {
+    margin-top: 40px;
+    font-size: var(--fs-h3);
+    color: var(--c-ink);
+  }
+
+  /* architecture-diagram: .arch 部品を使う */
+  section.architecture-diagram { }
+
+  /* quote-callout: 引用 + 解釈 */
   section.quote-callout { justify-content: center; }
+  section.quote-callout blockquote {
+    border: none;
+    background: none;
+    border-radius: 0;
+    margin: 10px 0 0;
+    padding: 0 64px;
+    font-size: var(--fs-h2);
+    line-height: 1.7;
+    font-weight: 500;
+    position: relative;
+  }
+  section.quote-callout blockquote::before {
+    content: '\201C';
+    position: absolute;
+    left: 0;
+    top: -18px;
+    font-size: 96px;
+    line-height: 1;
+    color: var(--c-primary-soft);
+  }
+  section.quote-callout .quote-attr {
+    text-align: right;
+    padding: 0 64px;
+    color: var(--c-sub);
+    font-size: var(--fs-note);
+    margin-top: 16px;
+  }
+  section.quote-callout .quote-insight {
+    margin-top: 32px;
+    padding: 0 64px;
+    font-weight: 700;
+    color: var(--c-primary);
+  }
 
-  section.closing-next-action .sources { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
-  section.closing-next-action .stack { gap: 12px; }
-  section.closing-next-action .card  { padding: 14px 18px; }
-  section.closing-next-action h3     { margin-bottom: 6px; }
-  section.closing-next-action .micro { font-size: 0.52em; }
-
+  /* closing-next-action: 最終スライド */
+  section.closing-next-action { }
 ---
+
+<!--
+このデッキは「archetype ごとの正しいマークアップ見本」です。
+生成時は (1) 上の style ブロックを丸ごと転記し、
+(2) 使う archetype のスライドをこの見本どおりの構造で書きます。
+以降の各スライドが 1 archetype = 1 見本です。
+-->
 
 <!-- _class: title-hero -->
 <!-- _paginate: false -->
 
-# Put the decision-worthy message here
-## Reuse the bundled visual direction while replacing all topic-specific copy
+# 主タイトルは結論を一言で書く
 
-<p class="hero-note">Subtitle, audience cue, or source note</p>
+## サブタイトルで対象と文脈を補う
 
----
-
-## Lead with the outcome and make the deck scan fast
-
-<div class="grid-3">
-<div class="card">
-<div class="pill">Outcome</div>
-<h3>State one result</h3>
-<p>Keep each card short and decision-oriented.</p>
-</div>
-<div class="card mint">
-<div class="pill">Evidence</div>
-<h3>Show what supports it</h3>
-<p>Prefer numbers, contrasts, or proof over generic bullets.</p>
-</div>
-<div class="card gold">
-<div class="pill">Action</div>
-<h3>Tell the audience what follows</h3>
-<p>Make the next move explicit before the detail slides start.</p>
-</div>
-</div>
-
-<div class="banner">Treat this file as a <strong>visual template deck</strong>: reuse palette, spacing, card language, and divider treatment while replacing every content block with the new story.</div>
+<div class="meta">2026年◯月◯日｜◯◯◯向け</div>
 
 ---
 
 <!-- _class: agenda-overview -->
 
-## Use an agenda only when it improves navigation
+# 本日は判断に必要な3点に絞って説明します
 
-<div class="agenda-list two-column">
-<div class="agenda-item">
-<div class="icon-box">01</div>
-<div>
-<h3>Context</h3>
-<p>Set the context.</p>
-</div>
-</div>
-<div class="agenda-item">
-<div class="icon-box">02</div>
-<div>
-<h3>Main discussion</h3>
-<p>Name the core topic.</p>
-</div>
-</div>
-<div class="agenda-item">
-<div class="icon-box">03</div>
-<div>
-<h3>Evidence and options</h3>
-<p>Show proof and choices.</p>
-</div>
-</div>
-<div class="agenda-item">
-<div class="icon-box">04</div>
-<div>
-<h3>Recommendation</h3>
-<p>Close with the ask.</p>
-</div>
-</div>
-</div>
+1. 課題 — 何が起きているか
+2. 提案 — どう解決するか
+3. 効果と計画 — 投資に見合うか
 
-<div class="banner">Use 1 column for 3 items and 2 columns for 4-5.</div>
+---
+
+<!-- _class: section-divider -->
+
+<div class="chapter">01</div>
+
+# 課題
+
+## 章のテーマをサブラインで一言補足する
 
 ---
 
 <!-- _class: title-content -->
 
-## State the conclusion as the title, then support it below
+# 標準スライドは1メッセージ+根拠3点で構成する
 
-<div class="content-panel flat">
-<div class="panel-head">
-<div class="icon-box">i</div>
-<div>
-<div class="pill">Main content</div>
-<h3>Keep bullets supportive, not repetitive</h3>
-</div>
-</div>
-<ul>
-<li>Use up to <strong>three</strong> bullets or one compact diagram.</li>
-<li>Each bullet should add a new supporting fact, not rephrase the title.</li>
-<li>Leave enough whitespace that the eye knows where to start.</li>
-</ul>
-<div class="quiet-note">This archetype is the quiet baseline of the deck. Keep it visually calmer than hero or comparison slides.</div>
-</div>
+- bullet はタイトルの言い換えではなく、独自の情報を書く
+- 1 bullet は 2 行以内、**強調はトークン色**で最小限にする
+- 詳細は補足資料に回し、このページでは結論を支える事実だけを置く
 
 ---
 
 <!-- _class: assertion-evidence -->
 
-## Make a claim as the title, then prove it visually
+# 主張は左の根拠と右の証拠で1画面に収める
 
 <div class="grid-2">
-<div class="content-panel flat">
-<div class="panel-head">
-<div class="icon-box">&check;</div>
 <div>
-<div class="pill">Evidence</div>
-<h3>Support the assertion with 2-3 points</h3>
+
+- 根拠1: 主張を支える事実を簡潔に書く
+- 根拠2: 数値は出典と時点をそろえる
+- 根拠3: 反論への備えを1つ含める
+
 </div>
+<div class="evidence">
+<div class="big-stat">
+<span class="value">42<span class="unit">%</span></span>
+<span class="label">証拠となる指標（出典・時点）</span>
 </div>
-<ul>
-<li>The title states the conclusion &mdash; bullets prove it.</li>
-<li>Use data, comparisons, or concrete facts &mdash; not opinions.</li>
-<li>If you need more than 3 bullets, split into two slides.</li>
-</ul>
-</div>
-<div class="card" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;">
-<div class="big-stat">87%</div>
-<p style="font-size:0.82em;color:var(--text-sub);">A single number or diagram can be the strongest evidence.</p>
 </div>
 </div>
 
@@ -577,65 +619,49 @@ style: |
 
 <!-- _class: two-column-compare -->
 
-## Compare two options to show why one wins
+# 移行後は手作業が半減し、ミスの温床が消える
 
-<div class="grid-2">
-<div class="compare-panel before">
-<div class="compare-label">BEFORE / OPTION A</div>
-<h3>Current approach</h3>
-<ul>
-<li>Manual process, 3 hours per cycle</li>
-<li>Error rate: 12%</li>
-<li>No audit trail</li>
-</ul>
-</div>
-<div class="compare-panel after">
-<div class="compare-label">AFTER / OPTION B</div>
-<h3>Proposed approach</h3>
-<ul>
-<li>Automated pipeline, 15 min per cycle</li>
-<li>Error rate: under 1%</li>
-<li>Full audit log included</li>
-</ul>
-</div>
-</div>
+<div class="compare">
+<div class="col before">
+<span class="col-label">BEFORE</span>
 
-<div class="banner">Use this archetype for explicit A vs B comparisons: before/after, option A vs B, current vs future.</div>
+- 発注は担当者の経験に依存
+- 転記ミスが月3件発生
+- 棚卸しに2日を要する
+
+</div>
+<div class="col after">
+<span class="col-label">AFTER</span>
+
+- 発注は需要予測から自動起案
+- 転記作業そのものを廃止
+- 棚卸しは半日で完了
+
+</div>
+</div>
 
 ---
 
 <!-- _class: two-column-content -->
 
-## Place two related ideas side by side when both deserve equal weight
+# 関連する2つの論点は左右で並べて見せる
 
 <div class="grid-2">
-<div class="content-panel dual">
-<div class="panel-head">
-<div class="icon-box">A</div>
-<div>
-<div class="pill">Left column</div>
-<h3>First content block</h3>
+<div class="card">
+
+### 論点A の小見出し
+
+- 要点を2〜3個に絞る
+- 左右の情報量をそろえる
+
 </div>
-</div>
-<ul>
-<li>Keep the subhead short.</li>
-<li>Use two or three points at most.</li>
-<li>Match the density of the other side.</li>
-</ul>
-</div>
-<div class="content-panel dual">
-<div class="panel-head">
-<div class="icon-box">B</div>
-<div>
-<div class="pill">Right column</div>
-<h3>Second content block</h3>
-</div>
-</div>
-<ul>
-<li>Use parallel structure when possible.</li>
-<li>Keep column heights visually balanced.</li>
-<li>Reserve <code>two-column-compare</code> for A vs B stories.</li>
-</ul>
+<div class="card">
+
+### 論点B の小見出し
+
+- 対になる要点を書く
+- 高さと密度を左とそろえる
+
 </div>
 </div>
 
@@ -643,203 +669,135 @@ style: |
 
 <!-- _class: process-flow -->
 
-## Show a clear sequence of steps with visual flow
+# 導入は3ステップ・3か月で完了する
 
-<div class="flow cols-4">
+<div class="steps">
 <div class="step">
-<div class="step-number">1</div>
-<h3>Collect</h3>
-<p>Gather requirements from stakeholders.</p>
-</div>
-<div class="step">
-<div class="step-number">2</div>
-<h3>Analyze</h3>
-<p>Identify patterns and priorities.</p>
-</div>
-<div class="step">
-<div class="step-number">3</div>
-<h3>Build</h3>
-<p>Create the solution in iterations.</p>
-</div>
-<div class="step">
-<div class="step-number">4</div>
-<h3>Launch</h3>
-<p>Deploy, measure, and iterate.</p>
-</div>
-</div>
+<span class="step-no">1</span>
 
-<div class="banner">Use 3-5 steps. Keep labels short. Arrow connectors appear automatically between steps.</div>
+### 現状把握
+
+<p>対象業務の棚卸し（2週間）</p>
+</div>
+<div class="step">
+<span class="step-no">2</span>
+
+### 試験導入
+
+<p>1部門で並行運用（6週間）</p>
+</div>
+<div class="step">
+<span class="step-no">3</span>
+
+### 全社展開
+
+<p>残り部門へ順次展開（4週間）</p>
+</div>
+</div>
 
 ---
 
 <!-- _class: timeline-roadmap -->
 
-## Show milestones along a timeline to orient the audience
+# 2026年度内に全社展開まで到達する
 
-<div class="timeline cols-4">
-<div class="milestone done">
-<div class="phase">Q1 2026</div>
-<h3>Foundation</h3>
-<p>Architecture design and team onboarding complete.</p>
-</div>
-<div class="milestone current">
-<div class="phase">Q2 2026 &bull; NOW</div>
-<h3>Core build</h3>
-<p>MVP development and internal testing in progress.</p>
-</div>
-<div class="milestone future">
-<div class="phase">Q3 2026</div>
-<h3>Pilot</h3>
-<p>Limited rollout with early adopters.</p>
-</div>
-<div class="milestone future">
-<div class="phase">Q4 2026</div>
-<h3>Scale</h3>
-<p>General availability and optimization.</p>
-</div>
-</div>
+<div class="timeline">
+<div class="t-item is-now">
+<span class="pill accent">Phase 1</span>
 
-<div class="banner">Use 3-5 milestones. Highlight the current phase. Dates or phase names should be visually prominent.</div>
+### PoC
+
+<p>7〜8月｜対象1部門</p>
+</div>
+<div class="t-item">
+<span class="pill">Phase 2</span>
+
+### 本番導入
+
+<p>9〜11月｜主要3部門</p>
+</div>
+<div class="t-item">
+<span class="pill">Phase 3</span>
+
+### 全社展開
+
+<p>12〜3月｜全部門+定着化</p>
+</div>
+</div>
 
 ---
 
 <!-- _class: big-number -->
 
-## A single metric can be the most powerful message
+# 滞留在庫のコストは年間4,200万円に達している
 
-<div class="grid-2">
-<div style="display:flex;flex-direction:column;justify-content:center;">
-<div class="big-stat">3.2x</div>
-<div class="big-sub">Return on investment in the first year</div>
-<p style="font-size:0.76em;">When a number is the story, make it the largest element on the slide. Add one label and one implication.</p>
+<div class="big-stat">
+<span class="value">4,200<span class="unit">万円/年</span></span>
+<span class="label">滞留在庫の維持コスト（2025年度実績・経理部集計）</span>
 </div>
-<div class="stack">
-<div class="card mint">
-<h3>Context</h3>
-<p>Industry average ROI is 1.4x over the same period.</p>
+
+<p class="stat-insight">売上原価の <strong>8.6%</strong> に相当し、業界中央値の約2倍</p>
+
+---
+
+<!-- _class: architecture-diagram -->
+
+# 既存の基幹システムに追加開発なしで接続できる
+
+<div class="arch">
+<div class="node">基幹システム<span>受発注データ</span></div>
+<div class="arrow"></div>
+<div class="node hub">自動化エンジン<span>需要予測・起案</span></div>
+<div class="arrow"></div>
+<div class="node">承認ワークフロー<span>例外のみ人が判断</span></div>
 </div>
-<div class="card gold">
-<h3>Implication</h3>
-<p>Payback is achieved within 4 months of launch.</p>
-</div>
-</div>
-</div>
+
+<p class="arch-note">連携は既存の日次CSV出力を流用（改修ゼロ）</p>
 
 ---
 
 <!-- _class: quote-callout -->
 
-## Let a powerful voice reinforce the message
+# 現場は手作業の限界をすでに自覚している
 
-<div class="quote-block">
-<p>The best way to predict the future is to invent it.</p>
-<div class="quote-attribution">&mdash; Alan Kay, Computer Scientist</div>
-</div>
+> 毎週月曜は発注確認だけで半日つぶれる。転記ミスも月に数回は起きている。
 
-<div class="quote-interpretation">
-<strong>Why this matters:</strong> Use quotes to anchor a principle, validate a direction, or add a human voice to data-heavy decks. Keep the interpretation brief.
-</div>
+<div class="quote-attr">— 物流部門ヒアリング（2026年6月・n=12）</div>
 
----
-
-<!-- _class: title-content -->
-
-## Use images to reinforce the message visually
-
-
-<div class="content-panel flat">
-<div class="panel-head">
-<div class="icon-box">📷</div>
-<div>
-<div class="pill">Image + text layout</div>
-<h3>Place visuals alongside supporting text</h3>
-</div>
-</div>
-<ul>
-<li>Use <code>![bg right](image.png)</code> for right-side placement.</li>
-<li>Use <code>![bg left](image.png)</code> for left-side placement.</li>
-<li>Add <code>contain</code> to fit the image without cropping.</li>
-<li>Adjust size with <code>right:40%</code> or <code>left:50%</code>.</li>
-</ul>
-<div class="quiet-note">Choose images that add information, not decoration. One strong visual beats three weak ones.</div>
-</div>
-
----
-
-<!-- _class: section-divider -->
-
-<div class="section-kicker">SECTION</div>
-<h2>Use strong divider moments</h2>
-
-<p class="subline">Medium and long decks should visibly change rhythm between sections.</p>
-<p class="section-note">Use this layout for chapter changes, not for regular content pages.</p>
-
----
-
-## Use tables when structured comparison needs more than two columns
-
-| Criteria | Option A | Option B | Option C |
-|----------|----------|----------|----------|
-| Cost | **$120K** | $180K | $95K |
-| Timeline | 6 months | 4 months | **3 months** |
-| Risk | Low | Medium | **Low** |
-| Team fit | **High** | Medium | Low |
-
-<div class="key-insight">
-<strong>Recommendation:</strong>
-<p>Option A balances cost, risk, and team fit most effectively.</p>
-</div>
-
----
-
-<!-- _class: title-content -->
-
-## Key metrics show consistent improvement across all dimensions
-
-<div class="metrics-row">
-<div class="metric">
-<div class="value">94%</div>
-<div class="label">Customer satisfaction</div>
-<div class="change up">↑ 12pt YoY</div>
-</div>
-<div class="metric">
-<div class="value">2.1s</div>
-<div class="label">Avg response time</div>
-<div class="change up">↓ 38% from Q1</div>
-</div>
-<div class="metric">
-<div class="value">$4.2M</div>
-<div class="label">Revenue impact</div>
-<div class="change up">↑ 27% QoQ</div>
-</div>
-<div class="metric">
-<div class="value">18</div>
-<div class="label">New integrations</div>
-<div class="change up">↑ 6 this quarter</div>
-</div>
-</div>
-
-<div class="banner">Use the metrics row when 3-4 KPIs tell the story better than prose. Keep labels short and changes directional.</div>
+<p class="quote-insight">属人化した運用がミスと残業の温床になっている</p>
 
 ---
 
 <!-- _class: closing-next-action -->
 
-## End with the action, owner, or decision request
+# 本日ご判断いただきたいこと
 
-<div class="grid-2">
-<div class="stack">
-<div class="card"><h3>Decision</h3><p>Name the recommendation clearly.</p></div>
-<div class="card"><h3>Owner</h3><p>Show who acts next.</p></div>
-<div class="card gold"><h3>Timing</h3><p>State the next milestone or deadline.</p></div>
+<div class="cta-list">
+<div class="cta">
+<span class="cta-no">1</span>
+<div class="cta-body">
+
+**PoC 予算 300万円の承認**
+<span class="cta-meta">本日この場で｜承認者: 経営会議</span>
+
 </div>
-<div class="stack">
-<div class="card mint">
-<h3>Takeaway</h3>
-<p>Summarize the one thing the audience should remember.</p>
 </div>
-<div class="micro sources">
-Sources or footnotes go here when needed.
+<div class="cta">
+<span class="cta-no">2</span>
+<div class="cta-body">
+
+**対象部門の選定（物流部門を提案）**
+<span class="cta-meta">7月第2週まで｜担当: 業務改革室</span>
+
+</div>
+</div>
+<div class="cta">
+<span class="cta-no">3</span>
+<div class="cta-body">
+
+**キックオフの日程確定**
+<span class="cta-meta">7月中｜事務局: 情報システム部</span>
+
 </div>
 </div>
 </div>
