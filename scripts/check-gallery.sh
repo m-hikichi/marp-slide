@@ -15,7 +15,7 @@ cat > "$W/check.mjs" <<'JS'
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 const { renderDeck } = await import('/app/dist/rendering.js');
-const pages = readFileSync('slides/presentation.md', 'utf8').split('\n---\n');
+const pages = readFileSync('slides/presentation.md', 'utf8').replace(/\r\n/g, '\n').split('\n---\n');
 const used = new Map();
 pages.forEach((page, index) => {
   for (const [, file] of page.matchAll(/(assets\/[\w./-]+\.(?:svg|png))/g)) used.set(file, [...(used.get(file) ?? []), Math.max(index, 1)]);
@@ -33,5 +33,10 @@ for (const [name, check] of failed) console.error(name, JSON.stringify(check).sl
 console.log(`${pages.length - 1} pages, ${failed.length} failing checks`);
 process.exit(failed.length ? 1 : 0);
 JS
+mount_dir=$W
+if command -v cygpath >/dev/null; then
+  mount_dir=$(cygpath -m "$W")
+  export MSYS_NO_PATHCONV=1
+fi
 docker run --rm --network none --entrypoint node --tmpfs /tmp:rw,size=1g --tmpfs /dev/shm:rw,size=512m \
-  -e WORKSPACE_DIR=/workspace -v "$W:/workspace" -w /workspace "${MARP_IMAGE:-marp-mcp-server}" /workspace/check.mjs
+  -e WORKSPACE_DIR=/workspace -v "$mount_dir:/workspace" -w /workspace "${MARP_IMAGE:-marp-mcp-server}" /workspace/check.mjs

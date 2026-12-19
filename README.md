@@ -134,13 +134,13 @@ notesファイルは全deckで生成します。`read-ahead`は空のnotes artif
 
 ## Evaluation
 
-`evals/` に、CSV付き経営提案、長い日本語見出しのread-ahead、SRE研修、研究不確実性、ブランド素材の5 fixtureがあります。v0.8 snapshotとのblind A/Bで、5件中4件以上の総合選好と、根拠忠実性・export成功率の非後退を受入条件にします。再現可能なworkspace作成、匿名化、受入集計、gold deck regressionのコマンドは[`evals/README.md`](evals/README.md)に集約しています。
+`evals/` に、CSV付き経営提案、長い日本語見出しのread-ahead、SRE研修、研究不確実性、ブランド素材の5 fixtureがあります。v0.8 snapshotとのblind A/Bで、5件中4件以上の総合選好と、根拠忠実性・export成功率の非後退を受入条件にします。再現可能なworkspace作成、匿名化、受入集計のコマンドは[`evals/README.md`](evals/README.md)に集約しています。
 
 ## v1.1の品質契約
 
 文献と原則・適用条件・良否例を対応させた[制作指針](skills/slide-authoring/guidelines/evidence-based-design.md)と[可読性基準](skills/slide-authoring/guidelines/readability.md)を追加。初見のaudience reviewer → content reviewerの照合と、独立visual reviewerの三系統で確認します。用途別文字サイズ、SVGの掲載時サイズ、コントラスト未測定箇所の明示と手動解決を検証します。
 
-deck-plan schemaはv2、review rubricはv4です。既存planへ用語・説明時間・前提・理解確認の問いを追加し、旧レビューは再レンダー後に取り直してください。`.slide-work/audience-review.json`も納品証跡へ残します。renderer変更を適用するにはSetupのDockerイメージを再ビルドします。gold baselineは修正後の24枚を実画像で確認して更新済みです。以後も実画像を審査してから更新し、未審査のhashを承認済みとして登録しません。
+deck-plan schemaはv2、review rubricはv4です。既存planへ用語・説明時間・前提・理解確認の問いを追加し、旧レビューは再レンダー後に取り直してください。`.slide-work/audience-review.json`も納品証跡へ残します。renderer変更を適用するにはインストール手順に従いDockerイメージを再ビルドします。
 
 ## 構成変更
 
