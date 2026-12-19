@@ -6,18 +6,18 @@
 
 仕様駆動開発を初めて学ぶ人向けの手順書から、3ページを抜粋しました。画像をクリックすると拡大できます。
 
-[![チャットで直接実装を頼む場合と、仕様・計画・作業一覧を順に作る場合の比較](https://github.com/m-hikichi/marp-slide/releases/download/v1.3.0/spec-kit-002.png)](https://github.com/m-hikichi/marp-slide/releases/download/v1.3.0/spec-kit-002.png)
+[![チャットで直接実装を頼む場合と、仕様・計画・作業一覧を順に作る場合の比較](https://github.com/user-attachments/assets/17268e1d-8b73-477c-841d-55e77f93fe35)](https://github.com/user-attachments/assets/17268e1d-8b73-477c-841d-55e77f93fe35)
 
 <details>
 <summary>7つのコマンドと、仕様の書き方を見る</summary>
 
 ### コマンドごとの入力と成果物
 
-[![constitution から implement までの7つのコマンドと、各段階で作るファイル](https://github.com/m-hikichi/marp-slide/releases/download/v1.3.0/spec-kit-008.png)](https://github.com/m-hikichi/marp-slide/releases/download/v1.3.0/spec-kit-008.png)
+[![constitution から implement までの7つのコマンドと、各段階で作るファイル](https://github.com/user-attachments/assets/00732183-20aa-4b46-ba6f-e1370280938a)](https://github.com/user-attachments/assets/00732183-20aa-4b46-ba6f-e1370280938a)
 
 ### ログイン機能を例にした仕様の書き方
 
-[![specify に渡す依頼文、生成される spec.md の構成、曖昧な点を確認する流れ](https://github.com/m-hikichi/marp-slide/releases/download/v1.3.0/spec-kit-010.png)](https://github.com/m-hikichi/marp-slide/releases/download/v1.3.0/spec-kit-010.png)
+[![specify に渡す依頼文、生成される spec.md の構成、曖昧な点を確認する流れ](https://github.com/user-attachments/assets/f782ea58-930e-4efc-9032-a674f22d47f2)](https://github.com/user-attachments/assets/f782ea58-930e-4efc-9032-a674f22d47f2)
 
 </details>
 
