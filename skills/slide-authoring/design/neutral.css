@@ -1,0 +1,35 @@
+/* @theme neutral */
+section {
+  width:1280px; height:720px; box-sizing:border-box; padding:30px 44px 40px;
+  background:white; color:var(--n-text); font:17px/1.4 var(--n-font);
+}
+section * { box-sizing:border-box }
+section h1 { font-size:32px; line-height:1.25; color:var(--n-dark); margin:0 0 16px; padding-bottom:10px; border-bottom:3px solid var(--n-signal) }
+section h2 { font-size:24px; margin:10px 0 }
+section p { margin:0 0 8px }
+section table { border-collapse:collapse; width:100%; font-size:var(--c-body) }
+section th,section td { padding:7px 10px; border:1px solid var(--c-line); text-align:left }
+section th { background:var(--n-dark); color:white }
+section tr:nth-child(even) td { background:var(--n-soft) }
+section::after, section footer { position:absolute; bottom:10px; font-size:14px; color:var(--n-dark) }
+section::after { right:44px; content:attr(data-marpit-pagination) }
+section footer { left:44px }
+section.lead { display:flex; flex-direction:column; justify-content:center; padding:80px; color:white }
+section.lead h1 { font-size:52px; color:white; border:0; margin:0 }
+section.lead h2 { font-size:30px; font-weight:400 }
+section.lead .edition { margin-top:64px; font-size:20px; letter-spacing:.08em }
+:root {
+  --n-main: #2F5D8A;   /* 主役の色: 枠線・表の見出し・矢印 */
+  --n-dark: #1F3F5F;   /* 濃い色: 外枠・表紙・部品の見出し */
+  --n-soft: #E8EFF6;   /* 淡い面(ブランドの canvas 色があればここ) */
+  --n-signal: var(--n-main);   /* 強調色(ブランドにあればここ)。帯の左線と、題の下の線に出る */
+  --n-font: 'BIZ UDPGothic', 'Noto Sans JP', 'Hiragino Sans', sans-serif;
+  --n-text: #333333;   /* 本文の字(ブランドの ink 色があればここ) */
+}
+section { --c-main: var(--n-main); --c-dark: var(--n-dark); --c-link: var(--n-main); --c-soft: var(--n-soft); --c-text: var(--n-text); --c-line: color-mix(in srgb, var(--n-main) 25%, white); }
+section .callout:not(.ok):not(.warn):not(.ask):not(.mute) { background: var(--n-soft); }
+section.lead .lead-logo { position: absolute; left: 56px; top: 48px; background: #fff; border-radius: 8px; padding: 14px 20px; }
+section.lead .lead-logo img { display: block; height: 48px; width: auto; }
+section.lead .lead-logo.bare { background: none; padding: 0; }   /* 地つきのロゴ */
+section .callout:not(.ok):not(.warn):not(.ask):not(.mute) { border-left-color: var(--n-signal); }
+section.lead { background: var(--n-dark); }

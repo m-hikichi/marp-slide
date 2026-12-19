@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 470" font-family="BIZ UDPGothic, sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2C8FAD"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D46A0C"/></marker>
+  </defs>
+  <!-- データの形: 1 行を区切って見せる -->
+  <text x="10" y="24" font-size="18" font-weight="bold" fill="#3F3F3F">申請 1 件 = 1 行(例。値は架空)</text>
+  <g font-family="Source Code Pro, monospace" font-size="24" text-anchor="middle" fill="#1B1B1B">
+    <rect x="10" y="38" width="120" height="42" rx="6" fill="#FFE0C2"/><text x="70" y="68">0412</text>
+    <rect x="136" y="38" width="170" height="42" rx="6" fill="#D0EBF3"/><text x="221" y="68">20261201</text>
+    <rect x="312" y="38" width="100" height="42" rx="6" fill="#FFE0C2"/><text x="362" y="68">731</text>
+    <rect x="418" y="38" width="170" height="42" rx="6" fill="#D0EBF3"/><text x="503" y="68">00012800</text>
+  </g>
+  <g font-size="17" text-anchor="middle" fill="#5a5a5a"><text x="70" y="102">部署</text><text x="221" y="102">日付</text><text x="362" y="102">科目</text><text x="503" y="102">金額</text></g>
+  <text x="610" y="56" font-size="17" fill="#3F3F3F">← 区切りの記号は無い。「何文字目から何文字目が何か」を</text>
+  <text x="610" y="80" font-size="17" fill="#3F3F3F">　 決めた表(12 種類)で切り分けて、台帳に入れる</text>
+  <!-- 分岐のある流れ -->
+  <rect x="10" y="136" width="250" height="96" rx="12" fill="#fff" stroke="#1B566A" stroke-width="3"/>
+  <text x="135" y="176" text-anchor="middle" font-size="22" font-weight="bold" fill="#1B566A">1 回目</text><text x="135" y="208" text-anchor="middle" font-size="17" fill="#3F3F3F">決まりの表どおりに読む</text>
+  <line x1="264" y1="166" x2="404" y2="166" stroke="#2C8FAD" stroke-width="5" marker-end="url(#ar)"/><text x="334" y="154" text-anchor="middle" font-size="17" fill="#1B566A">読めた行</text><text x="334" y="190" text-anchor="middle" font-size="17" fill="#5a5a5a">(ほとんど)</text>
+  <g transform="translate(414,130)"><path d="M0,16 L0,80 A52,16 0 0 0 104,80 L104,16" fill="#2C8FAD"/><ellipse cx="52" cy="16" rx="52" ry="16" fill="#5FB6CF"/></g>
+  <text x="466" y="122" text-anchor="middle" font-size="18" font-weight="bold" fill="#3F3F3F">申請の台帳</text>
+  <line x1="135" y1="236" x2="135" y2="284" stroke="#D46A0C" stroke-width="5" marker-end="url(#ao)"/><text x="150" y="266" font-size="17" fill="#B2550A">読めない行だけ</text>
+  <rect x="10" y="292" width="250" height="96" rx="12" fill="#FFF1E6" stroke="#D46A0C" stroke-width="3"/>
+  <text x="135" y="330" text-anchor="middle" font-size="22" font-weight="bold" fill="#B2550A">2 回目</text><text x="135" y="362" text-anchor="middle" font-size="17" fill="#3F3F3F">金額の頭の記号を外して読む</text>
+  <path d="M264,320 Q360,300 430,236" fill="none" stroke="#2C8FAD" stroke-width="5" marker-end="url(#ar)"/><text x="352" y="296" font-size="17" fill="#1B566A">読めた</text>
+  <line x1="135" y1="392" x2="135" y2="420" stroke="#D46A0C" stroke-width="5" marker-end="url(#ao)"/><text x="150" y="412" font-size="17" fill="#B2550A">まだ読めない</text>
+  <g transform="translate(104,428)"><rect x="0" y="6" width="62" height="34" rx="3" fill="#B5B5B5" stroke="#5B6268" stroke-width="2"/><rect x="-6" y="0" width="74" height="8" rx="3" fill="#5B6268"/></g>
+  <text x="182" y="446" font-size="20" font-weight="bold" fill="#3F3F3F">捨てる</text><text x="182" y="466" font-size="17" fill="#5a5a5a">台帳に入らない</text>
+  <!-- 右: 例と数 -->
+  <rect x="600" y="130" width="570" height="104" rx="12" fill="#fff" stroke="#9AA5AA" stroke-width="2"/>
+  <text x="620" y="160" font-size="18" font-weight="bold" fill="#3F3F3F">「読めない行」とは: 数字でない文字がある・桁が多すぎる など</text>
+  <rect x="620" y="174" width="150" height="40" rx="6" fill="#FFE0C2"/><text x="695" y="202" text-anchor="middle" font-family="Source Code Pro, monospace" font-size="22" fill="#1B1B1B"><tspan fill="#B3261E" font-weight="bold">¥</tspan>0012800</text>
+  <text x="786" y="192" font-size="17" fill="#3F3F3F">金額の欄に、頭に「¥」が付いて届いた</text><text x="786" y="214" font-size="17" fill="#3F3F3F">→ 金額として読めない</text>
+  <rect x="600" y="246" width="570" height="104" rx="12" fill="#FFF8F1" stroke="#D46A0C" stroke-width="2"/>
+  <text x="620" y="276" font-size="18" font-weight="bold" fill="#B2550A">2 回目で救われる: 頭の「¥」を外すと読める</text>
+  <text x="620" y="312" font-family="Source Code Pro, monospace" font-size="20" fill="#1B1B1B"><tspan fill="#B3261E" font-weight="bold">¥</tspan>0012800　→　00012800　→　<tspan font-family="BIZ UDPGothic, sans-serif" font-weight="bold">12,800 円として入る</tspan></text>
+  <text x="620" y="338" font-size="17" fill="#5a5a5a">7 年で約 1.2 万件。ほとんどが海外出張の申請</text>
+  <rect x="600" y="362" width="570" height="100" rx="12" fill="#F4F4F4" stroke="#5B6268" stroke-width="2"/>
+  <text x="620" y="392" font-size="18" font-weight="bold" fill="#3F3F3F">捨てられる: 2 回目でも読めない行</text>
+  <text x="620" y="420" font-size="17" fill="#3F3F3F">例: 科目が空の申請 → <tspan font-weight="bold">その申請は台帳に入らない</tspan></text>
+  <text x="620" y="446" font-size="17" fill="#5a5a5a">7 年で約 300 件。理由は未確認</text>
+</svg>

@@ -6,7 +6,6 @@ import { join } from "node:path";
 import test from "node:test";
 import { createServer } from "./index.js";
 import { renderChart } from "./chart.js";
-import { buildMermaidArgs, renderDiagram, validateCssColor } from "./diagram.js";
 import { classifyGeometryMeasurements, inspectRenderedHtml } from "./machine-qa.js";
 import { readabilityPolicy } from "./readability.js";
 import { pathToFileURL } from "node:url";
@@ -19,7 +18,6 @@ import {
   type PageImage,
 } from "./rendering.js";
 import {
-  assertSafeMermaidSource,
   assertSafeStaticSvg,
   assertSafeVegaLiteSpec,
   discoverDeckAssets,
@@ -355,7 +353,7 @@ test("machine QA detects missing/generic alt while honoring decorative assets", 
   assert.equal(missing[3].target, "assets/reference.png");
 });
 
-test("static SVG and Mermaid security reject active or remote content", () => {
+test("static SVG and chart spec security reject active or remote content", () => {
   assert.doesNotThrow(() =>
     assertSafeStaticSvg('<svg xmlns="http://www.w3.org/2000/svg"><use href="#shape"/></svg>')
   );
@@ -368,13 +366,6 @@ test("static SVG and Mermaid security reject active or remote content", () => {
       '<svg xmlns="http://www.w3.org/2000/svg"><style>@import "theme.css";</style></svg>'
     )
   );
-  assert.throws(() => assertSafeMermaidSource("graph TD\nclick A href https://example.com"));
-  assert.throws(() =>
-    assertSafeMermaidSource("---\nconfig:\n  securityLevel: loose\n---\ngraph TD\nA-->B")
-  );
-  assert.equal(validateCssColor("#123abc"), "#123abc");
-  assert.throws(() => validateCssColor("#12345"));
-  assert.throws(() => validateCssColor("url(https://example.com)"));
   assert.throws(
     () => assertSafeVegaLiteSpec({ transform: [{ calculate: "random()", as: "x" }] }),
     /random/
@@ -383,22 +374,6 @@ test("static SVG and Mermaid security reject active or remote content", () => {
     () => assertSafeVegaLiteSpec({ transform: [{ sample: 10 }] }),
     /deterministic/
   );
-});
-
-test("Mermaid command is fixed to SVG and explicit configuration", () => {
-  const args = buildMermaidArgs(
-    "diagram.mmd",
-    "diagram.svg",
-    "config.json",
-    "puppeteer.json",
-    "neutral",
-    "transparent"
-  );
-  assert.deepEqual(args.slice(args.indexOf("--outputFormat"), args.indexOf("--outputFormat") + 2), [
-    "--outputFormat",
-    "svg",
-  ]);
-  assert(args.includes("--puppeteerConfigFile"));
 });
 
 test("Vega-Lite chart renderer hydrates explicit local data and emits static SVG", async () => {
@@ -425,32 +400,6 @@ test("Vega-Lite chart renderer hydrates explicit local data and emits static SVG
     assert.match(svg, /^<svg\b/);
     assert.equal(result.data, "assets/chart.csv");
     assert.equal(result.sha256.length, 64);
-  } finally {
-    rmSync(workspace, { recursive: true, force: true });
-  }
-});
-
-test("Mermaid renderer confines paths and sanitizes the generated SVG", async () => {
-  const workspace = mkdtempSync(join(tmpdir(), "marp-diagram-test-"));
-  try {
-    mkdirSync(join(workspace, "assets"));
-    writeFileSync(join(workspace, "assets", "flow.mmd"), "flowchart LR\nA-->B\n");
-    const result = await renderDiagram(
-      workspace,
-      { source: "assets/flow.mmd", output: "assets/flow.svg" },
-      {
-        run(_command, args) {
-          const outputPath = args[args.indexOf("--output") + 1];
-          writeFileSync(
-            outputPath,
-            '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0L1 1"/></svg>'
-          );
-          return "";
-        },
-      }
-    );
-    assert.equal(result.output, "assets/flow.svg");
-    assert.match(readFileSync(join(workspace, result.output), "utf8"), /^<svg\b/);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }

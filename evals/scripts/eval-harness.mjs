@@ -22,7 +22,6 @@ const SKILL_ROOT = resolve(EVAL_ROOT, '..');
 const PLUGIN_ROOT = SKILL_ROOT;
 const EVALS_PATH = join(EVAL_ROOT, 'evals.json');
 const POLICY_PATH = join(EVAL_ROOT, 'acceptance-policy.json');
-const GOLD_CATALOG_PATH = join(EVAL_ROOT, 'gold-decks.json');
 const SNAPSHOT_EXCLUDES = new Set(['.git', 'node_modules', 'dist', '.slide-work']);
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const PNG_VOLATILE_CHUNKS = new Set(['tEXt', 'zTXt', 'iTXt', 'tIME', 'eXIf']);
@@ -37,8 +36,6 @@ Commands:
   init --workspace <dir> --baseline-plugin <v0.8-dir> [--candidate-plugin <v1-dir>] [--iteration <n>]
   blind --workspace <dir> [--iteration <n>] [--seed <secret>]
   acceptance --workspace <dir> [--iteration <n>] [--output <file>]
-  gold-record --render-root <dir> --output <manifest.json> [--replace]
-  gold-compare --baseline <manifest.json> --render-root <dir> [--report <file>]
 
 The harness never runs model generation. init creates skill-creator-compatible run
 directories and immutable plugin snapshots; operators or agents populate outputs.`;
@@ -829,174 +826,6 @@ async function evaluateAcceptance(options) {
   return report;
 }
 
-async function inputFingerprint(catalog) {
-  const records = [];
-  for (const rel of catalog.shared_inputs ?? []) {
-    const full = resolve(SKILL_ROOT, rel);
-    if (!isWithin(SKILL_ROOT, full)) throw new HarnessError(`gold shared input escapes skill root: ${rel}`);
-    const info = await lstat(full).catch(() => null);
-    if (!info) throw new HarnessError(`missing gold shared input: ${rel}`);
-    records.push({
-      deck: '_shared',
-      field: 'shared_input',
-      path: rel,
-      sha256: info.isDirectory() ? await directoryFingerprint(full) : await sha256File(full),
-    });
-  }
-  for (const deck of catalog.decks) {
-    for (const field of ['source', 'theme', 'assets']) {
-      const full = resolve(SKILL_ROOT, deck[field]);
-      if (!isWithin(SKILL_ROOT, full)) throw new HarnessError(`gold input escapes skill root: ${deck[field]}`);
-      const info = await lstat(full).catch(() => null);
-      if (!info) throw new HarnessError(`missing gold input: ${deck[field]}`);
-      records.push({
-        deck: deck.id,
-        field,
-        path: deck[field],
-        sha256: info.isDirectory() ? await directoryFingerprint(full) : await sha256File(full),
-      });
-    }
-  }
-  return { sha256: sha256Buffer(Buffer.from(stableStringify(records))), files: records };
-}
-
-async function firstExisting(paths, type = 'file') {
-  for (const path of paths) {
-    const info = await stat(path).catch(() => null);
-    if (type === 'file' ? info?.isFile() : info?.isDirectory()) return path;
-  }
-  return null;
-}
-
-async function collectGold(renderRoot) {
-  const catalog = await readJson(GOLD_CATALOG_PATH);
-  if (!Array.isArray(catalog.decks) || catalog.decks.length !== 3) throw new HarnessError('gold catalog must define three decks');
-  const inputs = await inputFingerprint(catalog);
-  const decks = [];
-  for (const deck of catalog.decks) {
-    const root = join(renderRoot, deck.id);
-    const manifestPath = await firstExisting([
-      join(root, 'render-manifest.json'),
-      join(root, '.slide-work', 'render-manifest.json'),
-    ]);
-    if (!manifestPath) throw new HarnessError(`missing render manifest for gold deck ${deck.id}`);
-    const renderManifest = await readJson(manifestPath);
-    if (!renderManifest.environment || typeof renderManifest.environment !== 'object') {
-      throw new HarnessError(`gold render manifest has no environment: ${manifestPath}`);
-    }
-    for (const field of catalog.environment_fields ?? []) {
-      if (!Object.hasOwn(renderManifest.environment, field)) {
-        throw new HarnessError(`gold render environment is missing ${field}: ${manifestPath}`);
-      }
-    }
-    if (renderManifest.slide_count !== deck.expected_slide_count) {
-      throw new HarnessError(`${deck.id}: render manifest slide_count is ${renderManifest.slide_count}, expected ${deck.expected_slide_count}`);
-    }
-    const pagesDir = await firstExisting([
-      join(root, 'rendered-pages'),
-      join(root, 'pages'),
-      join(root, '.slide-work', 'rendered-pages'),
-    ], 'directory');
-    if (!pagesDir) throw new HarnessError(`missing rendered pages for gold deck ${deck.id}`);
-    const entries = (await readdir(pagesDir, { withFileTypes: true }))
-      .filter((entry) => entry.isFile() && /^page-(\d+)\.png$/i.test(entry.name))
-      .map((entry) => ({ number: Number(/^page-(\d+)\.png$/i.exec(entry.name)[1]), path: join(pagesDir, entry.name) }))
-      .sort((a, b) => a.number - b.number);
-    if (entries.length !== deck.expected_slide_count) {
-      throw new HarnessError(`${deck.id}: expected ${deck.expected_slide_count} pages, found ${entries.length}`);
-    }
-    entries.forEach((entry, index) => {
-      if (entry.number !== index + 1) throw new HarnessError(`${deck.id}: pages are not consecutive`);
-    });
-    const contactPath = await firstExisting([
-      join(root, 'contact-sheet.png'),
-      join(root, '.slide-work', 'contact-sheet.png'),
-    ]);
-    if (!contactPath) throw new HarnessError(`missing contact sheet for gold deck ${deck.id}`);
-    const pages = [];
-    for (const entry of entries) {
-      const record = await pngRecord(entry.path);
-      if (record.width < 2400 || record.height < 1350) {
-        throw new HarnessError(`${deck.id}: page ${entry.number} is not a 2x Marp image (${record.width}x${record.height})`);
-      }
-      pages.push({
-        page: entry.number,
-        width: record.width,
-        height: record.height,
-        normalized_png_sha256: record.normalized_png_sha256,
-      });
-    }
-    const contact = await pngRecord(contactPath);
-    decks.push({
-      id: deck.id,
-      slide_count: pages.length,
-      environment: stableValue(renderManifest.environment),
-      pages,
-      contact_sheet: {
-        width: contact.width,
-        height: contact.height,
-        normalized_png_sha256: contact.normalized_png_sha256,
-      },
-    });
-  }
-  return {
-    schema_version: 1,
-    generated_at: new Date().toISOString(),
-    catalog_sha256: await sha256File(GOLD_CATALOG_PATH),
-    input_fingerprint: inputs,
-    decks,
-  };
-}
-
-async function recordGold(options) {
-  const renderRoot = resolve(requiredOption(options, 'render-root'));
-  const output = resolve(requiredOption(options, 'output'));
-  const manifest = await collectGold(renderRoot);
-  await writeJson(output, manifest, { replace: options.replace === true });
-  return { output, decks: manifest.decks.length, input_fingerprint: manifest.input_fingerprint.sha256 };
-}
-
-async function compareGold(options) {
-  const baselinePath = resolve(requiredOption(options, 'baseline'));
-  const renderRoot = resolve(requiredOption(options, 'render-root'));
-  const baseline = await readJson(baselinePath);
-  const current = await collectGold(renderRoot);
-  const differences = [];
-  if (baseline.catalog_sha256 !== current.catalog_sha256) differences.push('gold catalog changed');
-  if (baseline.input_fingerprint?.sha256 !== current.input_fingerprint.sha256) differences.push('gold source/theme/assets changed');
-  for (const baselineDeck of baseline.decks ?? []) {
-    const currentDeck = current.decks.find((deck) => deck.id === baselineDeck.id);
-    if (!currentDeck) {
-      differences.push(`${baselineDeck.id}: missing deck`);
-      continue;
-    }
-    if (stableStringify(baselineDeck.environment) !== stableStringify(currentDeck.environment)) {
-      differences.push(`${baselineDeck.id}: render environment changed`);
-    }
-    if (baselineDeck.slide_count !== currentDeck.slide_count) differences.push(`${baselineDeck.id}: slide count changed`);
-    for (const baselinePage of baselineDeck.pages ?? []) {
-      const page = currentDeck.pages.find((entry) => entry.page === baselinePage.page);
-      if (!page) differences.push(`${baselineDeck.id}: missing page ${baselinePage.page}`);
-      else if (stableStringify(baselinePage) !== stableStringify(page)) differences.push(`${baselineDeck.id}: page ${baselinePage.page} changed`);
-    }
-    if (stableStringify(baselineDeck.contact_sheet) !== stableStringify(currentDeck.contact_sheet)) {
-      differences.push(`${baselineDeck.id}: contact sheet changed`);
-    }
-  }
-  const report = {
-    schema_version: 1,
-    generated_at: new Date().toISOString(),
-    pass: differences.length === 0,
-    baseline: baselinePath,
-    render_root: renderRoot,
-    differences,
-  };
-  const reportPath = resolve(options.report ?? join(renderRoot, 'visual-regression-report.json'));
-  await writeJson(reportPath, report, { replace: true });
-  if (!report.pass) throw new HarnessError(`visual regression failed; see ${reportPath}`);
-  return report;
-}
-
 async function main() {
   const { command, options } = parseArgs(process.argv.slice(2));
   let result;
@@ -1012,12 +841,6 @@ async function main() {
       break;
     case 'acceptance':
       result = await evaluateAcceptance(options);
-      break;
-    case 'gold-record':
-      result = await recordGold(options);
-      break;
-    case 'gold-compare':
-      result = await compareGold(options);
       break;
     case undefined:
     case 'help':

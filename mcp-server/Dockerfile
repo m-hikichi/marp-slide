@@ -61,7 +61,6 @@ ENV CHROME_PATH=/usr/bin/chromium \
     XDG_CACHE_HOME=/tmp/marp-cache \
     XDG_CONFIG_HOME=/tmp/marp-config \
     MARP_BIN=/app/node_modules/.bin/marp \
-    MMDC_BIN=/app/node_modules/.bin/mmdc \
     PATH=/app/node_modules/.bin:$PATH
 
 WORKDIR /app

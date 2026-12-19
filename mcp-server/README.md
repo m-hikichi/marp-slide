@@ -1,6 +1,6 @@
 # Marp MCP Server v2
 
-Marp 4.4.0、Vega-Lite、Mermaidを使い、workspace内の入力だけから静的なスライド成果物を生成するDocker MCPサーバです。実行時ネットワーク、workspace外参照、任意config、runtime Mermaid/Vega、editable PPTXは使用しません。
+Marp 4.4.0とVega-Liteを使い、workspace内の入力だけから静的なスライド成果物を生成するDocker MCPサーバです。実行時ネットワーク、workspace外参照、任意config、runtime Vega、editable PPTXは使用しません。
 
 ## Build / test
 
@@ -12,7 +12,7 @@ docker build -t marp-mcp-server .
 
 依存は `package.json` と `package-lock.json` で完全version固定されています。Node base imageはdigest、ChromiumとNoto CJKはDebian package version、追加fontはimmutable URLとSHA-256で固定します。Dockerは非root・read-only root filesystem・network noneで起動し、永続書込みはbind mountしたworkspaceだけです。
 
-TypeScript 5.8は、Vega-Liteなど上流packageの巨大な型unionを展開しない`noCheck` transpileで実行物を作ります。local interfaceは明示型で境界を固定し、MCP tool登録、実Vega SVG、Mermaid、path/security、QAをDocker build内のruntime testで検証します。
+TypeScript 5.8は、Vega-Liteなど上流packageの巨大な型unionを展開しない`noCheck` transpileで実行物を作ります。local interfaceは明示型で境界を固定し、MCP tool登録、実Vega SVG、path/security、QAをDocker build内のruntime testで検証します。
 
 ## `marp_render_deck`
 
@@ -60,19 +60,6 @@ TypeScript 5.8は、Vega-Liteなど上流packageの巨大な型unionを展開し
 ```
 
 `data`は任意です。spec内のlocal `data.url` も読めます。CSV/TSV/JSONをinline valuesへ展開してからVega-Liteをcompileし、static SVGだけを書き出します。remote URL、href、image markは拒否します。
-
-## `marp_render_diagram`
-
-```json
-{
-  "source": "slides/assets/architecture.mmd",
-  "output": "slides/assets/architecture.svg",
-  "theme": "neutral",
-  "background": "transparent"
-}
-```
-
-入力は `.mmd | .mermaid`、出力は `.svg` です。init override、click callback、remote resource、script、foreignObjectを拒否し、決定的IDを使います。
 
 ## `marp_export` compatibility
 

@@ -41,16 +41,7 @@ CSSの`width: 54%`やUnicode文字でデータバーを描かない。異なる�
 
 ## Diagram
 
-Mermaid sourceを保存し、`marp_render_diagram`で静的SVGへ変換する。ノード名、境界、矢印の意味、方向を明示する。複雑な図は一枚に詰めず、overviewとfocusへ分ける。runtime Mermaid/Vegaや外部JavaScriptへ依存しない。
-
-```text
-marp_render_diagram({
-  source: "slides/assets/architecture.mmd",
-  output: "slides/assets/architecture.svg",
-  theme: "neutral",
-  background: "transparent"
-})
-```
+しくみ・やり取り・構成の図は、原稿担当がSVGを手で書く。書き方は[svg-diagrams.md](svg-diagrams.md)。外部JavaScriptへ依存しない。
 
 ## Photo / screenshot / illustration
 
@@ -75,3 +66,13 @@ marp_render_diagram({
 各assetに `id`, `path`, `pages`, `type`, `source {kind, path, url}`, `license`, `alt`, `decorative`, `crop`, `generator`, `sha256` を持たせる。1つのassetを複数ページで使う場合は`pages`へ全ページ番号を入れる。
 
 図表ラベルは最終掲載寸法で用途別基準を満たすよう作る。直接ラベルを優先し、不要な枠・目盛線・小数桁を整理する。複雑な説明は同じ位置・色を保った全体→部分→統合の静的ページへ分ける。詳しい適用条件は[evidence-based-design.md](evidence-based-design.md)を参照する。
+
+## 図表でつまずきやすい点
+
+- CSVは型が自動で決まる。`2026-01` のような値は日付になるので、月の名前で並べたいときは spec の `data.format.parse` でその列を `string` にする。
+- 凡例は日本語の幅を見積もれず重なる。凡例を消し、棒や線に直接ラベルを付けるか、図の上にHTMLの `small.chip`（`ok` / `warn`）で色の意味を書く。色は部品と同じ意味（緑=良い、橙=注意、無印=青）にそろえる。
+- データは spec の `data.url` に書かず、`marp_render_chart` の `data` に渡す。横持ちのCSVは `fold` で縦にする。
+- 日本語の軸ラベルは先頭が切れやすい。`axis.labelLimit` を大きくし、`padding.left` を足す。
+- 図表は掲載する幅（最大 1180px）で作り、`w:` で縮めない（縮めると字が下限を割る）。
+- 計算した値を図に載せるための派生CSVは `slides/assets/` に置き、manifestの `source.path` にする。元データの場所は付録の出典に書く。
+- manifestには、図表を `type: chart`、`source.kind: data`（`path` は元データ）、`generator` は `{"kind": "vega-lite", "spec_path": "slides/assets/….vl.json", "model": null, "prompt_sha256": null}` の形で登録する（4つとも必要。欠けるとレビューの準備で初めて落ちる）（文字列にしない。Mermaidは `kind: mermaid`）。

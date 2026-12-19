@@ -921,6 +921,17 @@ export async function lintDeck(options = {}) {
     failures.push(`storyboard is required for an active marp-slide run: ${paths.storyboard}`);
   }
 
+  // 素材の一覧の形はここで確かめる(以前はレビュー準備で初めて落ち、再レンダーが要った)
+  const assetManifestCandidate = await resolveWorkspacePath(root, paths.assetManifest, { label: 'asset manifest' });
+  if (existsSync(assetManifestCandidate)) {
+    try {
+      await loadAssetManifest(root, assetManifestCandidate);
+    } catch (error) {
+      failures.push(error.message);
+      if (error.details) failures.push(...error.details);
+    }
+  }
+
   return { ok: failures.length === 0, slide_count: slideCount, failures: [...new Set(failures)], warnings: [...new Set(warnings)], assets: assetPaths };
 }
 

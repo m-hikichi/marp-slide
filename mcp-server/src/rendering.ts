@@ -1,4 +1,5 @@
 import { Marp } from "@marp-team/marp-core";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -13,8 +14,6 @@ import {
 import { basename, dirname, extname, resolve } from "node:path";
 import { platform } from "node:os";
 import sharp from "sharp";
-import type { CommandRunner } from "./diagram.js";
-import { synchronousCommandRunner } from "./diagram.js";
 import {
   assertDistinctPaths,
   isPathInside,
@@ -35,6 +34,26 @@ import {
   writeMachineQa,
   type MachineQaReport,
 } from "./machine-qa.js";
+
+export interface CommandRunner {
+  run(
+    command: string,
+    args: readonly string[],
+    options: { cwd: string; timeout: number }
+  ): string;
+}
+
+export const synchronousCommandRunner: CommandRunner = {
+  run(command, args, options) {
+    return execFileSync(command, [...args], {
+      cwd: options.cwd,
+      timeout: options.timeout,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  },
+};
+
 
 export const MARP_FORMATS = ["html", "pdf", "pptx", "png"] as const;
 export type MarpFormat = (typeof MARP_FORMATS)[number];

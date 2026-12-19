@@ -359,6 +359,21 @@ test('pacing rejects over-budget main slides but excludes appendix', async () =>
   } finally { await cleanup(root); }
 });
 
+test('lint rejects an asset manifest that breaks its schema', async () => {
+  const {root} = await createWorkspace();
+  try {
+    const file = path.join(root, '.slide-work/asset-manifest.json');
+    const manifest = JSON.parse(await readFile(file, 'utf8'));
+    manifest.assets[0].generator = 'spec.vl.json';
+    await writeJson(file, manifest);
+    const result = await lintDeck({ root });
+    assert.equal(result.ok, false);
+    assert.match(result.failures.join('\n'), /asset manifest/);
+  } finally {
+    await cleanup(root);
+  }
+});
+
 test('completion rejects omitted manual checks, forged raw QA and stale independent review', async () => {
   const {root} = await createWorkspace();
   try {

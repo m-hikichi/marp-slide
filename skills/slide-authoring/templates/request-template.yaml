@@ -5,8 +5,8 @@ presentation_context: null
 presentation_type: ""
 goal: ""
 target_slide_count: 8
-slide_count_mode: target
-delivery_mode: live
+slide_count_mode: flexible
+delivery_mode: read-ahead
 duration_minutes: null
 desired_tone: null
 audience_decision_criteria: null
@@ -21,7 +21,7 @@ brand_constraints: null
 available_assets: []
 language: ja-JP
 author: ""
-approval_mode: single-checkpoint
+approval_mode: autonomous
 image_policy: hybrid
 brand_strictness: guided
 accessibility_target: standard

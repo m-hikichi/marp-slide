@@ -37,17 +37,23 @@ test('plugin instructions resolve resource paths from any working directory', as
   assert.ok(checked >= 20);
 });
 
-test('gold and evaluation catalogs point to existing resources', async () => {
-  const catalog = JSON.parse(await readFile(path.join(root, 'evals/gold-decks.json'), 'utf8'));
+test('evaluation catalog points to existing resources', async () => {
   const evals = JSON.parse(await readFile(path.join(root, 'evals/evals.json'), 'utf8'));
   assert.equal(evals.skill_name, 'slide-authoring');
-  const resources = [
-    ...catalog.shared_inputs,
-    ...catalog.decks.flatMap(deck => [deck.source, deck.theme, deck.assets]),
-    ...evals.evals.flatMap(item => item.files),
-  ];
+  const resources = evals.evals.flatMap(item => item.files);
   for (const resource of resources) await assert.doesNotReject(access(path.join(root, resource)), resource);
-  for (const agent of ['audience-reviewer', 'content-reviewer', 'visual-reviewer']) {
+  for (const agent of ['story-architect', 'slide-designer', 'audience-reviewer', 'content-reviewer', 'visual-reviewer']) {
     await access(path.join(root, 'agents', `${agent}.md`));
   }
+});
+
+test('pattern gallery only uses component classes and icons that exist', async () => {
+  const design = path.join(root, 'skills/slide-authoring/design');
+  const gallery = await readFile(path.join(design, 'pattern-gallery.md'), 'utf8');
+  const css = await readFile(path.join(design, 'components.css'), 'utf8') + await readFile(path.join(design, 'neutral.css'), 'utf8');
+  assert.doesNotMatch(gallery, /\sstyle=|^html:\s*true/m);
+  for (const match of gallery.matchAll(/class="([^"]+)"/g)) {
+    for (const name of match[1].split(/\s+/)) assert.ok(css.includes(`.${name}`), `no CSS for .${name}`);
+  }
+  for (const match of gallery.matchAll(/src="assets\/icons\/([^"]+)"/g)) await access(path.join(design, 'icons', match[1]));
 });

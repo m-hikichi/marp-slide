@@ -9,15 +9,15 @@
     "spacing": "",
     "image_treatment": "",
     "motif": "",
-    "density": "live"
+    "density": "read-ahead"
   },
   "ghost_deck_status": "pending",
   "integrated_approval": {
-    "mode": "single-checkpoint",
+    "mode": "autonomous",
     "options": [],
     "recommended": "",
     "selected": "",
-    "approved_at": "",
+    "approved_at": null,
     "rationale": ""
   },
   "slides": [
@@ -29,8 +29,8 @@
       "evidence_ids": [],
       "visual_kind": "hero-typography",
       "visual_brief": "",
-      "layout": "hero",
-      "density": "live",
+      "layout": "lead",
+      "density": "read-ahead",
       "citation": [],
       "alt": "",
       "speaker_notes": "",

@@ -4,7 +4,6 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { renderChart } from "./chart.js";
-import { renderDiagram } from "./diagram.js";
 import { renderDeck, renderLegacyExport } from "./rendering.js";
 
 const DEFAULT_WORKSPACE = resolve(process.env.WORKSPACE_DIR || "/workspace");
@@ -119,38 +118,6 @@ export function createServer(workspace = DEFAULT_WORKSPACE): McpServer {
         );
       } catch (error) {
         return failureResult("Vega-Lite chart render failed", error);
-      }
-    }
-  );
-
-  server.tool(
-    "marp_render_diagram",
-    "Render a workspace-local Mermaid source file to a static, sanitized SVG. Runtime JavaScript, remote resources, click callbacks, foreignObject, and source-level init overrides are rejected.",
-    {
-      source: z
-        .string()
-        .describe("Workspace-relative .mmd or .mermaid source path"),
-      output: z
-        .string()
-        .optional()
-        .describe("Optional workspace-relative .svg output path"),
-      theme: z
-        .enum(["default", "neutral", "dark", "forest"])
-        .default("neutral")
-        .describe("Mermaid theme; defaults to neutral"),
-      background: z
-        .string()
-        .default("transparent")
-        .describe("Transparent, hex, rgb(a), or hsl(a) background"),
-    },
-    async (input) => {
-      try {
-        return successResult(
-          "Mermaid diagram render successful",
-          await renderDiagram(workspace, input)
-        );
-      } catch (error) {
-        return failureResult("Mermaid diagram render failed", error);
       }
     }
   );

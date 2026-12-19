@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 470" font-family="BIZ UDPGothic, sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2C8FAD"/></marker>
+    <g id="doc"><rect width="30" height="38" rx="3" fill="#fff" stroke="#1B566A" stroke-width="2"/><path d="M6 10h18M6 18h18M6 26h12" stroke="#9AA5AA" stroke-width="2"/></g>
+  </defs>
+  <!-- 時間の帯 -->
+  <rect x="10" y="400" width="560" height="52" rx="10" fill="#1B566A"/>
+  <text x="290" y="434" text-anchor="middle" font-size="22" font-weight="bold" fill="#fff">日中: 申請と承認</text>
+  <rect x="590" y="400" width="300" height="52" rx="10" fill="#5B6268"/>
+  <text x="740" y="434" text-anchor="middle" font-size="22" font-weight="bold" fill="#fff">夜: 集計</text>
+  <rect x="910" y="400" width="260" height="52" rx="10" fill="#F2B544"/>
+  <text x="1040" y="434" text-anchor="middle" font-size="22" font-weight="bold" fill="#3F3F3F">翌朝: 会計で見る</text>
+  <!-- 人: 申請する社員 -->
+  <g transform="translate(70,74)"><circle cx="40" cy="26" r="24" fill="#3F3F3F"/><path d="M0,120 Q2,60 40,60 Q78,60 80,120 z" fill="#3F3F3F"/></g>
+  <text x="110" y="232" text-anchor="middle" font-size="24" font-weight="bold" fill="#3F3F3F">申請する社員</text>
+  <text x="110" y="262" text-anchor="middle" font-size="18" fill="#5a5a5a">12 部署・約 800 人</text>
+  <!-- 人 → 画面 -->
+  <line x1="200" y1="140" x2="320" y2="140" stroke="#2C8FAD" stroke-width="5" marker-end="url(#ar)"/>
+  <use href="#doc" x="232" y="88"/><use href="#doc" x="244" y="94"/>
+  <text x="258" y="176" text-anchor="middle" font-size="17" fill="#1B566A">領収書を</text><text x="258" y="198" text-anchor="middle" font-size="17" fill="#1B566A">撮って出す</text>
+  <!-- 画面(主役) -->
+  <rect x="325" y="34" width="260" height="336" rx="16" fill="#FFF1E6" stroke="#D46A0C" stroke-width="4"/>
+  <g transform="translate(375,66)"><rect width="160" height="110" rx="8" fill="#fff" stroke="#3F3F3F" stroke-width="4"/><path d="M20 30h80M20 52h120M20 74h60" stroke="#2C8FAD" stroke-width="8"/><rect x="70" y="110" width="20" height="18" fill="#3F3F3F"/><rect x="45" y="126" width="70" height="8" rx="3" fill="#3F3F3F"/></g>
+  <text x="455" y="238" text-anchor="middle" font-size="24" font-weight="bold" fill="#B2550A">経費の画面</text>
+  <text x="455" y="266" text-anchor="middle" font-size="18" fill="#3F3F3F">申請・承認の受け付け</text>
+  <text x="455" y="302" text-anchor="middle" font-size="17" fill="#5a5a5a">上司が画面で承認</text>
+  <text x="455" y="326" text-anchor="middle" font-size="17" fill="#5a5a5a">(紙の押印の代わり)</text>
+  <text x="455" y="354" text-anchor="middle" font-size="17" font-weight="bold" fill="#B2550A">← 今回置き換える所</text>
+  <!-- 画面 → 台帳 -->
+  <line x1="590" y1="140" x2="672" y2="140" stroke="#2C8FAD" stroke-width="5" marker-end="url(#ar)"/>
+  <text x="630" y="98" text-anchor="middle" font-size="17" fill="#1B566A">承認済み</text><text x="630" y="120" text-anchor="middle" font-size="17" fill="#1B566A">をためる</text>
+  <text x="630" y="174" text-anchor="middle" font-size="17" fill="#1B566A">夜に集計</text>
+  <!-- 台帳(DB) -->
+  <g transform="translate(682,66)"><path d="M0,20 L0,120 A70,20 0 0 0 140,120 L140,20" fill="#2C8FAD"/><ellipse cx="70" cy="20" rx="70" ry="20" fill="#5FB6CF"/><path d="M0,55 A70,20 0 0 0 140,55M0,88 A70,20 0 0 0 140,88" fill="none" stroke="#D0EBF3" stroke-width="3"/></g>
+  <text x="752" y="238" text-anchor="middle" font-size="24" font-weight="bold" fill="#3F3F3F">申請の台帳</text>
+  <text x="752" y="266" text-anchor="middle" font-size="18" fill="#5a5a5a">7 年分・86 万件</text>
+  <!-- 台帳 → 会計 -->
+  <line x1="832" y1="140" x2="912" y2="140" stroke="#2C8FAD" stroke-width="5" marker-end="url(#ar)"/>
+  <text x="870" y="108" text-anchor="middle" font-size="17" fill="#1B566A">開いたとき</text><text x="870" y="174" text-anchor="middle" font-size="17" fill="#1B566A">に読む</text>
+  <!-- 会計の画面 -->
+  <g transform="translate(922,66)"><rect width="160" height="110" rx="8" fill="#fff" stroke="#3F3F3F" stroke-width="4"/><rect x="22" y="60" width="18" height="34" fill="#2C8FAD"/><rect x="52" y="40" width="18" height="54" fill="#2C8FAD"/><rect x="82" y="50" width="18" height="44" fill="#2C8FAD"/><rect x="112" y="24" width="18" height="70" fill="#D46A0C"/><rect x="70" y="110" width="20" height="18" fill="#3F3F3F"/><rect x="45" y="126" width="70" height="8" rx="3" fill="#3F3F3F"/></g>
+  <g transform="translate(1112,116)"><circle cx="20" cy="18" r="16" fill="#3F3F3F"/><path d="M-6,80 Q-4,40 20,40 Q44,40 46,80 z" fill="#3F3F3F"/></g>
+  <text x="1020" y="238" text-anchor="middle" font-size="24" font-weight="bold" fill="#3F3F3F">会計の画面</text>
+  <text x="1020" y="266" text-anchor="middle" font-size="18" fill="#5a5a5a">部署・科目ごとの合計</text>
+</svg>

@@ -325,20 +325,6 @@ export function assertSafeStaticSvg(svg: string, label = "SVG"): void {
   }
 }
 
-export function assertSafeMermaidSource(source: string): void {
-  const prohibited = [
-    /^\uFEFF?[\t ]*---[\t ]*\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/,
-    /%%\{\s*(?:init|config)\s*:/i,
-    /\bclick\s+\S+\s+(?:href|call)\b/i,
-    /<\s*(?:script|iframe|foreignObject)\b/i,
-    /\bon[a-z]+\s*=/i,
-    /(?:javascript|https?|file)\s*:/i,
-  ];
-  if (prohibited.some((pattern) => pattern.test(source))) {
-    throw new Error("Mermaid source contains prohibited configuration or active content");
-  }
-}
-
 export function assertSafeVegaLiteSpec(spec: unknown): void {
   const visit = (value: unknown, key?: string): void => {
     if (Array.isArray(value)) {

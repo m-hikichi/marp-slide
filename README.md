@@ -1,6 +1,6 @@
 # marp-slide
 
-聞き手・目的・根拠から構成を設計し、写真、データchart、静的diagramを使ったMarp資料を制作するClaude Code pluginです。action-titleの論理検査、実内容入りデザイン案の統合確認、全ページ2倍PNG、machine QA、独立したaudience/content/visual reviewを経て仕上げます。
+依頼と元資料から、文章を図解（カード・手順・比較・状態の札）へ置き換えたMarp資料を、エージェントチームが追加の指示なしで作り切るClaude Code pluginです。構成担当と原稿担当が作り、全ページ2倍PNG、machine QA、独立したaudience/content/visual reviewにpassするまで直します。到達点の見本は[pattern-gallery.md](skills/slide-authoring/design/pattern-gallery.md)、基準は[slide-patterns.md](skills/slide-authoring/guidelines/slide-patterns.md)です。
 
 ## Setup
 
@@ -23,35 +23,33 @@ Claude Codeで呼び出します。
 
 ## 全体構成
 
-制作の流れは **設計 → 方向性確認 → 制作 → 検証・改善 → 納品** の5段階です。実行順序の正本は[SKILL.md](skills/slide-authoring/SKILL.md)です。以下のWorkflowは各段階の内訳です。
+制作の流れは **依頼の記録 → 構成 → 構図の決定 → 原稿 → 独立レビューと改善 → 納品** です。既定では途中でユーザーに確認しません（`approval_mode: autonomous`）。実行順序の正本は[SKILL.md](skills/slide-authoring/SKILL.md)です。以下のWorkflowは各段階の内訳です。
 
 | 場所 | 責務 |
 | --- | --- |
 | skills/slide-authoring/SKILL.md | 制作の進行と各基準への入口 |
 | skills/slide-authoring/guidelines/ | 論理・素材・表現・可読性・品質の基準 |
 | skills/slide-authoring/templates/ | 要求・計画・レビュー記録の雛形 |
-| skills/slide-authoring/design/ | 共通CSSテーマと部品見本 |
+| skills/slide-authoring/design/ | テーマ、図解部品（components.css）、アイコン、見本デッキ |
 | skills/slide-review/ | 独立レビューの進行・統合・再検証 |
 | commands/create.md | ユーザー向けの制作開始コマンド |
-| agents/ | 初見・内容・視覚の独立レビュー |
+| agents/ | 制作（story-architect、slide-designer）と、初見・内容・視覚の独立レビュー |
 | mcp-server/src/ | 固定環境での描画と機械測定 |
 | scripts/marp-slide.mjs → scripts/lib/core.mjs | 状態管理、入力・レビュー検証、完了判定 |
 | schemas/ | 計画・素材・描画・レビュー・状態の形式契約 |
 | hooks/ | ライフサイクルの自動チェック |
-| evals/ | 品質比較とgold deck回帰検証 |
+| evals/ | 品質比較（fixture 5件とblind A/B） |
 
 検証で問題があれば制作へ戻ります。変更後は再レンダーし、新しい初見担当を含む三系統レビューを取り直します。独立した証跡をreview.jsonへ統合し、CLIが現行入力との一致と完了条件を検証します。
 
 ## Workflow
 
-1. source inventoryと根拠ID
-2. deck thesis、narrative spine、action-title ghost test
-3. ページ別visual briefとvisual direction
-4. 実内容入り3案とaction-title一覧の統合確認1回
-5. 提供素材、data chart、静的diagram、Web／生成画像の順でasset制作
-6. Marp compose、2倍PNG、contact sheet、machine QA
-7. 初見audience reviewerの記録後、独立content reviewerとvisual reviewer
-8. 必須の修正・再レンダー後にrubric v4 finalize
+1. 進行役が依頼を`request.yaml`へ記録（読み取れない項目は既定値）
+2. story-architectが、要点 → 目次 → 本編 → 相談 → 付録の骨組みと、ページごとの結論・図解パターン・部品の中身を決める
+3. slide-designerが要点ページを3構図でレンダーし、進行役が選ぶ
+4. slide-designerが図解部品でMarpへ組み、2倍PNG・contact sheet・machine QAを見て直す
+5. 初見audience reviewerの記録後、独立content reviewerとvisual reviewer（「読まなくても形でわかるか」を含む）
+6. 指摘を担当へ戻して修正・再レンダーし、rubric v4 passでfinalize
 
 新規案件の作業領域はcross-platform CLIで作ります。
 
@@ -77,7 +75,6 @@ marp_render_deck({
 
 - `marp_render_deck`: PDF/PNG/HTML/PPTX、notes、render manifest、machine QAを同じ固定環境で生成
 - `marp_render_chart`: Vega-Lite specとCSV/JSONから静的SVGを生成
-- `marp_render_diagram`: Mermaid sourceから静的SVGを生成
 - `marp_export`: 既存呼び出し向けの互換wrapper
 
 通常PPTXはレンダリング画像を格納するため、object単位で編集できません。editable PPTXは標準対象外です。
@@ -115,13 +112,9 @@ notesファイルは全deckで生成します。`read-ahead`は空のnotes artif
 
 ## Theme and examples
 
-themeは `base + profile + deck tokens` から単一の `slides/theme.css` へcompileします。互換用の自己完結themeと3本のgold deckも同梱しています。
+テーマは design/neutral.css と design/components.css をこの順に連結して slides/theme.css にします。色とフォントは neutral.css の変数で変更できます。
 
-- executive decision：比較chart、選択肢、判定gate、roadmap
-- analytical read-ahead：方法、cohort/segment chart、限界、実験設計
-- technical training：structure diagram、annotated log、exercise、presenter notes
-
-旧5例とHTML starterはcomponent galleryへ再編しました。frontmatterのHTML実行許可、CSS幅の疑似bar chart、runtime Mermaid/Vegaは使用しません。
+見本は `design/pattern-gallery.md`（全パターン）と `design/diagrams/`（手描きのSVG 3枚）です。frontmatterのHTML実行許可、CSS幅の疑似bar chart、runtime JavaScriptは使用しません。
 
 ## Constraints
 
@@ -146,10 +139,7 @@ deck-plan schemaはv2、review rubricはv4です。既存planへ用語・説明�
 
 ユーザー向け入口は`commands/create.md`（`/marp-slide:create`）です。旧`main`は制作の`slide-authoring`とレビュー進行の`slide-review`へ分離しました。
 
-`slide-authoring/guidelines`は判断基準、`templates`は記録の雛形、`design`はテーマCSSと部品見本です。完成見本はプラグイン直下の`evals/gold-decks`へ移し、品質検証に使います。案件固有CSSは引き続き`slides/theme.css`に置きます。
-
-初見・内容・視覚のagentと完了条件は維持しています。gold資料・CSS・素材・承認済み画像hashは変更せず、baselineは移動した入力パスと実測入力fingerprintを更新しています。
-gold資料24ページと3枚のcontact sheetを固定rendererで再生成し、承認済みbaselineの画像hash・寸法・描画環境との完全一致を確認しました。古くなっていた共通テーマ・素材フォルダの入力fingerprintを修正し、承認済み画像の記録は保持しています。対象資材の改行は.gitattributesでLFに固定します。
+`slide-authoring/guidelines`は判断基準、`templates`は記録の雛形、`design`はテーマCSS・図解部品・見本（`pattern-gallery.md`、`diagrams/`）です。案件固有CSSは`slides/theme.css`に置きます。対象資材の改行は.gitattributesでLFに固定します。
 
 ## ファイル整理
 
@@ -165,4 +155,10 @@ cd mcp-server
 npm test
 ```
 
-Nodeがない環境では、固定Dockerイメージ内のNodeから同じテストを実行できます。evalsのJSON・fixture・gold資料とその元データは品質検証・再現性のために保持します。
+CSS・テーマ・見本・絵を直したら、見本デッキを固定レンダラーで描いて機械検査を確かめます（Dockerが要ります）。
+
+```sh
+scripts/check-gallery.sh  # 中立の配色
+```
+
+Nodeがない環境では、固定Dockerイメージ内のNodeから同じテストを実行できます。evalsのJSON・fixtureは品質検証のために保持します。

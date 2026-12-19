@@ -57,6 +57,8 @@ content reviewerは原稿、request、storyboard、deck plan、根拠資料を�
 - titleとvisualが作る論理の流れ
 - 写真、図、chart、表、文字中心ページの配分
 
+続けて、各ページを全体表示で見て「読まなくても形でわかるか」を確かめる。本編に箇条書きだけ・段落だけのページ、色の意味の入れ替わりがあればmajor、3行以上に伸びたカードはminor（基準は[slide-patterns.md](slide-patterns.md)）。付録は対象外。
+
 次に2倍PNGを1枚ずつ開き、切れ、重なり、孤立改行、低contrast、読めないsource、crop、chart尺度、注釈、意味のあるaltとの一致を確認する。ファイルの存在確認だけで`visual_review.status: pass`にせず、`checked_page_count`と`page_images`を実際に開いた全ページと一致させる。
 
 ## Severityと判定

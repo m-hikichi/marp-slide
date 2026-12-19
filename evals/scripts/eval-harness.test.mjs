@@ -134,35 +134,3 @@ test('init, blind packaging, and acceptance are reproducible', async () => {
   assert.equal(JSON.parse(accepted.stdout).pass, true);
   assert.equal((await json(join(iterationDir, 'acceptance-report.json'))).candidate_preferences, 5);
 });
-
-test('gold deck exact visual regression detects a changed page', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'marp-gold-'));
-  const renders = join(root, 'renders');
-  const baseline = join(root, 'baseline.json');
-  for (const id of ['executive-decision', 'analytical-read-ahead', 'technical-training']) {
-    const deck = join(renders, id);
-    await mkdir(join(deck, 'rendered-pages'), { recursive: true });
-    await writeFile(join(deck, 'contact-sheet.png'), PNG_A);
-    for (let page = 1; page <= 8; page += 1) {
-      await writeFile(join(deck, 'rendered-pages', `page-${String(page).padStart(3, '0')}.png`), PNG_A);
-    }
-    await writeJson(join(deck, 'render-manifest.json'), {
-      slide_count: 8,
-      environment: {
-        marp_cli: '4.4.0',
-        marp_core: '4.3.0',
-        chromium: 'pinned',
-        node: '20.19.4',
-        platform: 'linux',
-        fonts: [{ name: 'Noto Sans CJK JP', url: 'local://font', sha256: '0'.repeat(64) }],
-      },
-    });
-  }
-  run(['gold-record', '--render-root', renders, '--output', baseline]);
-  run(['gold-compare', '--baseline', baseline, '--render-root', renders]);
-  await writeFile(join(renders, 'technical-training', 'rendered-pages', 'page-004.png'), PNG_B);
-  run(['gold-compare', '--baseline', baseline, '--render-root', renders], 1);
-  const report = await json(join(renders, 'visual-regression-report.json'));
-  assert.equal(report.pass, false);
-  assert.ok(report.differences.some((value) => value.includes('technical-training: page 4 changed')));
-});

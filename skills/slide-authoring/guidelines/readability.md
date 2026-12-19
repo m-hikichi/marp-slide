@@ -9,6 +9,8 @@
 | live / hybrid | 32 | 24 | 20 | 16 |
 | read-ahead | 28 | 20 | 16 | 14 |
 
+この表は、段落・箇条書きなど地の文の下限（機械検査の値）。read-ahead の図解部品と絵の中の字は、本文 17px・補足 14px を基準にする（[slide-patterns.md](slide-patterns.md)、[svg-diagrams.md](svg-diagrams.md)）。
+
 `accessibility_target: enhanced`は各値に2pxを加える。重要な結論・条件を注記扱いで小さくしない。本文を縮める前に要約、分割、notes、appendixへの移動を選ぶ。会場・閲覧端末の条件は`presentation_context`に残し、基準を満たしていても実際の想定表示で判読できなければ修正する。
 
 `section`に`live` / `hybrid` / `read-ahead`を指定すると標準テーマの用途別トークンが適用される。さらに`enhanced`を併用できる。機械判定はrequestを正本にするため、classを付け忘れても基準は下がらない。
@@ -25,7 +27,7 @@
 
 各ページの`estimated_seconds`は説明・演習または読解に必要な時間の見積り、`prerequisite_terms`は前提語、`comprehension_question`はそのページで答えられるべき問い。`appendix: true`だけを本編の合計から除く。
 
-`duration_minutes`がある場合、本編合計と`interaction_seconds`（質疑・遷移）を足して枠内に収める。未知なら仮の見積りと明記し、時間不明だけで停止しない。演習時間をnotesに隠さない。read-aheadでは一律の3秒判定をせず、主題の把握と精読を分ける。
+`duration_minutes`がある場合、本編合計と`interaction_seconds`（質疑・遷移）を足して枠内に収める。未知なら仮の見積りと明記し、時間不明だけで停止しない。演習時間をnotesに隠さない。read-aheadでも、本編の各ページは「字を読まずに形から何かがわかる」こと（[slide-patterns.md](slide-patterns.md) の3秒テスト）を満たす。精読する細部は付録に置く。
 
 ## 検査の分担
 

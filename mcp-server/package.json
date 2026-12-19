@@ -11,7 +11,6 @@
   "dependencies": {
     "@marp-team/marp-cli": "4.4.0",
     "@marp-team/marp-core": "4.3.0",
-    "@mermaid-js/mermaid-cli": "11.16.0",
     "@modelcontextprotocol/sdk": "1.29.0",
     "puppeteer-core": "24.39.1",
     "sharp": "0.35.3",
