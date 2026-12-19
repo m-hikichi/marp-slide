@@ -2,18 +2,25 @@
 
 依頼と元資料から、文章を図解（カード・手順・比較・状態の札）へ置き換えたMarp資料を、エージェントチームが追加の指示なしで作り切るClaude Code pluginです。構成担当と原稿担当が作り、全ページ2倍PNG、machine QA、独立したaudience/content/visual reviewにpassするまで直します。到達点の見本は[pattern-gallery.md](skills/slide-authoring/design/pattern-gallery.md)、基準は[slide-patterns.md](skills/slide-authoring/guidelines/slide-patterns.md)です。
 
-## Setup
+## インストール
 
-- Claude Code 1.0.33以降
-- Docker（固定Marp renderer / MCP）
-
-Node.js 20以降がホストにあればlifecycle CLIは直接実行します。Nodeがない環境では同梱launcherがDocker image内のNodeへ自動的にfallbackします。
+Docker を起動し、次のコマンドでレンダリング用のイメージを作成します。
 
 ```bash
-cd plugins/marp-slide/mcp-server
-docker build -t marp-mcp-server .
-claude --plugin-dir <repo>/plugins/marp-slide
+git clone https://github.com/m-hikichi/marp-slide.git
+cd marp-slide
+docker build -t marp-mcp-server ./mcp-server
 ```
+
+資料を作成するフォルダで最新版の Claude Code を開き、次を実行します。
+
+```text
+/plugin install m-hikichi/marp-slide
+```
+
+インストール後に Claude Code を再起動してください。ローカルで試す場合は、クローンしたリポジトリの直下で `claude --plugin-dir .` を実行できます。
+
+Node.js 20 以降があればホスト上で CLI を実行します。ない場合は Docker イメージ内の Node.js を使います。
 
 Claude Codeで呼び出します。
 

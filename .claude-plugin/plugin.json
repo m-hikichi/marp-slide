@@ -3,7 +3,7 @@
   "description": "エージェントチーム（構成・原稿・独立レビュー）が、文章を図解へ置き換えたMarp資料を追加の指示なしで作り切るプラグイン",
   "version": "1.2.0",
   "author": {
-    "name": "agent-skills"
+    "name": "m-hikichi"
   },
   "keywords": [
     "marp",

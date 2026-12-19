@@ -31,10 +31,10 @@ launcherはhost Nodeを優先し、なければ固定済み`marp-mcp-server` Doc
 v0.8 plugin全体を編集前の読み取り専用snapshotとして残します。candidateもiterationごとにcopyされるため、実行途中のskill変更が結果へ混ざりません。workspaceはcandidate pluginとbaseline pluginの外側に置きます。
 
 ```powershell
-plugins/marp-slide/evals/scripts/run-eval.ps1 init `
+./evals/scripts/run-eval.ps1 init `
   --workspace marp-slide-eval-workspace `
   --baseline-plugin marp-slide-v0.8-snapshot `
-  --candidate-plugin plugins/marp-slide `
+  --candidate-plugin . `
   --iteration 1
 ```
 
@@ -91,7 +91,7 @@ v1は全ページ2x PNG、contact sheet、QA、rubric v4、render iteration 2以
 両側の表示成果物が揃ったらpackageを作ります。
 
 ```powershell
-plugins/marp-slide/evals/scripts/run-eval.ps1 blind `
+./evals/scripts/run-eval.ps1 blind `
   --workspace marp-slide-eval-workspace `
   --iteration 1
 ```
@@ -113,7 +113,7 @@ plugins/marp-slide/evals/scripts/run-eval.ps1 blind `
 `acceptance-policy.json`が単一の判定policyです。blind reviewと独立graderのformal resultsが完成した後に集計します。
 
 ```powershell
-plugins/marp-slide/evals/scripts/run-eval.ps1 acceptance `
+./evals/scripts/run-eval.ps1 acceptance `
   --workspace marp-slide-eval-workspace `
   --iteration 1
 ```
