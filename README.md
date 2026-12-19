@@ -2,6 +2,25 @@
 
 元資料から、手順や比較を図解した Marp スライドを作る Claude Code プラグインです。読み手と目的を伝えると、構成の作成から各ページの読みやすさの確認まで進めます。完成した資料は PDF で共有でき、原稿は Markdown で編集できます。
 
+## 作成例｜Spec Kit の使い方
+
+仕様駆動開発を初めて学ぶ人向けの手順書から、3ページを抜粋しました。画像をクリックすると拡大できます。
+
+[![チャットで直接実装を頼む場合と、仕様・計画・作業一覧を順に作る場合の比較](https://github.com/m-hikichi/marp-slide/releases/download/v1.3.0/spec-kit-002.png)](https://github.com/m-hikichi/marp-slide/releases/download/v1.3.0/spec-kit-002.png)
+
+<details>
+<summary>7つのコマンドと、仕様の書き方を見る</summary>
+
+### コマンドごとの入力と成果物
+
+[![constitution から implement までの7つのコマンドと、各段階で作るファイル](https://github.com/m-hikichi/marp-slide/releases/download/v1.3.0/spec-kit-008.png)](https://github.com/m-hikichi/marp-slide/releases/download/v1.3.0/spec-kit-008.png)
+
+### ログイン機能を例にした仕様の書き方
+
+[![specify に渡す依頼文、生成される spec.md の構成、曖昧な点を確認する流れ](https://github.com/m-hikichi/marp-slide/releases/download/v1.3.0/spec-kit-010.png)](https://github.com/m-hikichi/marp-slide/releases/download/v1.3.0/spec-kit-010.png)
+
+</details>
+
 ## インストール
 
 最新版の Claude Code、Git、Docker を用意してください。Docker はスライドの描画に使います。Node.js のインストールは不要です。
@@ -45,4 +64,4 @@
 
 `.slide-work` は隠しフォルダとして表示される場合があります。原稿を別の場所に移すときは、テーマと画像を含む `slides/` フォルダごとコピーしてください。
 
-[図解の見本（Marp 原稿）](skills/slide-authoring/design/pattern-gallery.md) · [開発者向けガイド](DEVELOPMENT.md)
+[開発者向けガイド](DEVELOPMENT.md)
