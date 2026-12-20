@@ -8,6 +8,7 @@
     "schema_version",
     "generated_at",
     "artifact_fingerprint",
+    "run_id",
     "render_iteration",
     "improvements",
     "slide_count",
@@ -25,6 +26,7 @@
     "schema_version": { "const": 1 },
     "generated_at": { "type": "string", "format": "date-time" },
     "artifact_fingerprint": { "$ref": "#/$defs/sha256" },
+    "run_id": { "type": ["string", "null"] },
     "render_iteration": { "type": "integer", "minimum": 1 },
     "improvements": {
       "type": "array",

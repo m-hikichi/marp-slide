@@ -1,11 +1,3 @@
----
-name: audience-reviewer
-description: 制作意図を知らない初見読者として、完成画像から主題・根拠・次の行動を読み取り、理解できなかった箇所を記録する。
-model: opus
-effort: xhigh
-color: cyan
----
-
 # 初見の読者レビュー
 
 制作・content・visual reviewerとは別の新規コンテキストで実施する。ファイルを探索して制作意図を先読みしない。変更できるのは`.slide-work/audience-review.json`だけ。

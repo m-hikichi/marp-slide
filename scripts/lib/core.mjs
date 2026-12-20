@@ -1016,6 +1016,8 @@ export async function validateRenderManifest(context, { requireFinal = false } =
   await assertSchema(manifest, 'render-manifest', 'render manifest');
   const errors = [];
 
+  const current = await readState(root, paths.state, { optional: true });
+  if (current && current.state.run_id !== manifest.run_id) errors.push('render belongs to a different run');
   if (manifest.artifact_fingerprint !== fingerprint) errors.push('render manifest artifact_fingerprint is stale');
   const source = snapshotFor(files, 'source')[0];
   const request = snapshotFor(files, 'request')[0];
@@ -1133,6 +1135,10 @@ export async function validateRenderManifest(context, { requireFinal = false } =
     errors.push(`Marp Core must be pinned to ${REQUIRED_MARP_CORE_VERSION}; got ${manifest.environment.marp_core}`);
   }
   if (requireFinal) {
+    const request = await loadRequest(context.request);
+    for (const format of request.output_formats) {
+      if (!manifest.formats.includes(format)) errors.push('missing requested format: ' + format);
+    }
     if (manifest.render_iteration < 2) errors.push('the first render cannot be finalized; render_iteration must be at least 2');
     if (manifest.improvements.length === 0) errors.push('at least one post-render improvement must be recorded');
     for (const improvement of manifest.improvements) {
@@ -1200,6 +1206,7 @@ export async function validateReview(context, render, { requirePass = false } = 
     try {
       const qaPath = path.posix.join(path.posix.dirname(paths.renderManifest), 'machine-qa.json');
       const qa = await loadJson(await resolveWorkspacePath(root, qaPath, { mustExist: true, kind: 'file', label: 'machine QA' }), 'machine QA');
+      if (qa.run_id !== render.manifest.run_id || qa.render_iteration !== render.manifest.render_iteration) errors.push('machine QA is from a different run or iteration');
       if (qa.schema_version !== 2 || qa.artifact_fingerprint !== fingerprint || qa.status !== 'pass') errors.push('raw machine QA must be current schema v2 and pass');
       const mapping = { asset_integrity: 'missing_assets', overflow: 'overflow_and_clipping', clipping: 'overflow_and_clipping', slide_count: 'page_count', minimum_text_size: 'minimum_text_size', contrast: 'contrast', alt_text: 'informative_image_alt', manifest_integrity: 'manifest_integrity' };
       for (const [key, raw] of Object.entries(mapping)) if (qa.checks?.[raw]?.status !== review.machine_qa.checks[key].status) errors.push(`machine QA status mismatch: ${key}`);
@@ -1274,11 +1281,16 @@ export async function initializeRun(options = {}) {
   if (!['active', 'needs_user', 'blocked'].includes(status)) throw new LifecycleError('init status must be active, needs_user, or blocked; complete is finalize-only');
   if (status !== 'active' && (!options.message || options.message.trim() === '')) throw new LifecycleError(`init --status ${status} requires --message`);
   const stateFile = await resolveWorkspacePath(root, paths.state, { label: 'run state' });
+  if (existsSync(stateFile) && options.force) {
+    const current = await readState(root, paths.state);
+    if (!current.state.completed) assertOwner(current.state, options.sessionId);
+  }
   if (existsSync(stateFile) && !options.force) throw new LifecycleError(`run state already exists: ${paths.state}; pass --force to begin a new run`);
   const now = new Date().toISOString();
   const state = {
     schema_version: STATE_SCHEMA_VERSION,
     run_id: randomUUID(),
+    ...(options.sessionId && { session_id: options.sessionId }),
     status,
     completed: false,
     started_at: now,
@@ -1298,6 +1310,23 @@ export async function initializeRun(options = {}) {
   return { state, state_path: toPosixRelative(root, stateFile), asset_manifest_path: toPosixRelative(root, assetManifestFile) };
 }
 
+function assertOwner(state, sessionId) {
+  if (state.session_id && state.session_id !== sessionId) {
+    throw new LifecycleError('Run belongs to another session. Use resume to explicitly take ownership.');
+  }
+}
+
+export async function resumeRun(options = {}) {
+  if (!options.sessionId) throw new LifecycleError('resume requires a session ID');
+  const root = await resolveRoot(options.root);
+  const current = await readState(root, commandPaths(options).state);
+  if (current.state.completed) throw new LifecycleError('a complete run is immutable');
+  const state = { ...current.state, session_id: options.sessionId, updated_at: new Date().toISOString() };
+  await assertSchema(state, 'run-state', 'run state');
+  await writeJsonAtomic(current.file, state);
+  return { state };
+}
+
 export async function transitionRun(options = {}) {
   const root = await resolveRoot(options.root);
   const paths = commandPaths(options);
@@ -1309,6 +1338,7 @@ export async function transitionRun(options = {}) {
     throw new LifecycleError(`set-status --status ${status} requires --message`);
   }
   const current = await readState(root, paths.state);
+  assertOwner(current.state, options.sessionId);
   if (current.state.status === 'complete') {
     throw new LifecycleError('a complete run is immutable; use init --force to begin a new run');
   }
@@ -1347,8 +1377,11 @@ export async function prepareReview(options = {}) {
   };
 }
 
-export async function syncStateFromReview(context, render, review) {
+export async function syncStateFromReview(context, render, review, sessionId) {
   const current = await readState(context.root, context.paths.state);
+  if (current.state.completed) return current.state;
+  assertOwner(current.state, sessionId);
+  if (current.state.run_id !== render.manifest.run_id) throw new LifecycleError('run changed during review');
   const status = review.review.status === 'needs_user' ? 'needs_user' : review.review.status === 'blocked' ? 'blocked' : 'active';
   const next = {
     ...current.state,
@@ -1376,7 +1409,7 @@ export async function validateCurrentReview(options = {}, { syncState = true, re
   const context = await buildFingerprint(options);
   const render = await validateRenderManifest(context, { requireFinal: requireFinalRender });
   const review = await validateReview(context, render, { requirePass });
-  const state = syncState ? await syncStateFromReview(context, render, review) : null;
+  const state = syncState ? await syncStateFromReview(context, render, review, options.sessionId) : null;
   return { context, render, review, state };
 }
 
@@ -1385,6 +1418,12 @@ export async function finalizeRun(options = {}) {
   if (!lint.ok) throw new LifecycleError('deck lint failed before finalization', { details: lint.failures });
   const validated = await validateCurrentReview(options, { syncState: false, requirePass: true, requireFinalRender: true });
   const current = await readState(validated.context.root, validated.context.paths.state);
+  assertOwner(current.state, options.sessionId);
+  if (current.state.run_id !== validated.render.manifest.run_id) throw new LifecycleError('run changed during finalization');
+  if (current.state.completed) {
+    await gateRun(options);
+    return { state: current.state, fingerprint: validated.context.fingerprint, slide_count: validated.render.manifest.slide_count };
+  }
   const now = new Date().toISOString();
   const state = {
     ...current.state,
@@ -1401,6 +1440,10 @@ export async function finalizeRun(options = {}) {
   return { state, fingerprint: validated.context.fingerprint, slide_count: validated.render.manifest.slide_count };
 }
 
+function shouldBlockStop(state, sessionId) {
+  return Boolean(sessionId && state?.session_id === sessionId && state.status === 'active');
+}
+
 export async function gateRun(options = {}) {
   const root = await resolveRoot(options.root);
   const paths = commandPaths(options);
@@ -1408,6 +1451,7 @@ export async function gateRun(options = {}) {
   try {
     current = await readState(root, paths.state, { optional: true });
   } catch (error) {
+    if (options.stopSessionId) throw error;
     throw new LifecycleError(`marp-slide run marker is invalid: ${error.message}`, { exitCode: 2, details: error.details ?? [] });
   }
   if (!current) return { blocked: false, scoped: false, reason: 'no active marp-slide run marker' };
@@ -1415,6 +1459,7 @@ export async function gateRun(options = {}) {
   if (state.status === 'needs_user' || state.status === 'blocked') {
     return { blocked: false, scoped: true, completed: false, status: state.status, reason: state.message };
   }
+  if (options.stopSessionId && !shouldBlockStop(state, options.stopSessionId)) return { blocked: false, scoped: false };
   if (state.status === 'active') {
     throw new LifecycleError('marp-slide run is active and has not been finalized', { exitCode: 2 });
   }

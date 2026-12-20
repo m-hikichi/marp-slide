@@ -6,13 +6,14 @@ import {
   finalizeRun,
   gateRun,
   initializeRun,
+  resumeRun,
   lintDeck,
   prepareReview,
   transitionRun,
   validateCurrentReview,
 } from './lib/core.mjs';
 
-const COMMANDS = new Set(['init', 'set-status', 'lint', 'fingerprint', 'prepare-review', 'validate-review', 'finalize', 'gate']);
+const COMMANDS = new Set(['resume', 'init', 'set-status', 'lint', 'fingerprint', 'prepare-review', 'validate-review', 'finalize', 'gate']);
 const VALUE_OPTIONS = new Set([
   'root',
   'source',
@@ -62,6 +63,7 @@ function usage() {
 
 Usage:
   node scripts/marp-slide.mjs init [--status active|needs_user|blocked] [--force]
+  node scripts/marp-slide.mjs resume   (transfer ownership to this session)
   node scripts/marp-slide.mjs set-status --status active|needs_user|blocked [--message TEXT]
   node scripts/marp-slide.mjs lint [--target N] [--slide-count-mode exact|target|flexible]
   node scripts/marp-slide.mjs fingerprint
@@ -83,7 +85,7 @@ Common path options (all must remain inside --root):
   --deck-plan FILE           default: .slide-work/deck-plan.json (validated by lint when present)
   --storyboard FILE          default: .slide-work/storyboard.md (required for an initialized v1 run)
 
-Exit codes: 0 success, 1 invalid input/artifact, 2 Stop hook intentionally blocks an active or stale-complete run.`;
+Exit codes: 0 success, 1 invalid input/artifact, 2 gate blocks an active or stale-complete run.`;
 }
 
 function print(value, stream = process.stdout) {
@@ -97,6 +99,11 @@ async function main() {
     return;
   }
 
+  options.sessionId = process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID;
+  if (command === 'resume') {
+    print({ ok: true, command, ...(await resumeRun(options)) });
+    return;
+  }
   if (command === 'init') {
     print({ ok: true, command, ...(await initializeRun(options)) });
     return;
@@ -132,7 +139,7 @@ async function main() {
       artifact_fingerprint: validated.context.fingerprint,
       render_iteration: validated.render.manifest.render_iteration,
       review_attempt: validated.review.review.review_attempt,
-      state_updated: !options.noSyncState,
+      state_updated: !options.noSyncState && !validated.state?.completed,
       run_status: validated.state?.status ?? null,
     });
     return;

@@ -24,8 +24,14 @@ for ($index = 0; $index -lt $CliArguments.Count; $index += 1) {
   }
 }
 
-# Stop hooks are global. A workspace without the run marker must stop cleanly
-# without requiring either runtime.
+if ($CliArguments[0] -in 'render', 'chart') {
+  $dockerArguments = (Get-Content (Join-Path $PSScriptRoot 'render.args')) + 'marp-slide-renderer' + $forwardedArguments.ToArray()
+  Push-Location -LiteralPath $workspace
+  try { & docker @dockerArguments } finally { Pop-Location }
+  exit $LASTEXITCODE
+}
+
+# Skip runtime startup for an unscoped manual gate.
 if ($CliArguments.Count -gt 0 -and $CliArguments[0] -eq 'gate') {
   $statePath = Join-Path $workspace '.slide-work/run-state.json'
   if (-not (Test-Path -LiteralPath $statePath -PathType Leaf)) {
@@ -40,7 +46,7 @@ if ($nodeCommand) {
 
 $dockerCommand = Get-Command docker -ErrorAction SilentlyContinue
 if (-not $dockerCommand) {
-  Write-Error 'marp-slide requires either Node.js or Docker with the marp-mcp-server image.'
+  Write-Error 'marp-slide requires either Node.js or Docker with the marp-slide-renderer image.'
   exit 1
 }
 
@@ -52,11 +58,11 @@ $dockerArguments = @(
   '--cap-drop', 'ALL',
   '--security-opt', 'no-new-privileges',
   '--tmpfs', '/tmp:rw,nosuid,nodev,noexec,size=64m',
-  '--entrypoint', 'node',
+  '-e', 'CLAUDE_CODE_SESSION_ID', '-e', 'CODEX_THREAD_ID', '--entrypoint', 'node',
   '-v', "$($pluginRoot):/plugin:ro",
   '-v', "$($workspace):/workspace:$workspaceMode",
   '-w', '/workspace',
-  'marp-mcp-server',
+  'marp-slide-renderer',
   '/plugin/scripts/marp-slide.mjs'
 ) + $forwardedArguments.ToArray() + @('--root', '/workspace')
 

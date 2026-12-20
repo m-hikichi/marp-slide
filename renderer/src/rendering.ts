@@ -1,7 +1,9 @@
 import { Marp } from "@marp-team/marp-core";
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import {
+  copyFileSync,
+  lstatSync,
+  mkdtempSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -11,7 +13,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, extname, resolve } from "node:path";
+import { basename, dirname, extname, relative, resolve } from "node:path";
 import { platform } from "node:os";
 import sharp from "sharp";
 import {
@@ -67,13 +69,6 @@ export interface RenderDeckInput {
   image_scale?: number;
 }
 
-export interface LegacyExportInput {
-  source: string;
-  format: MarpFormat;
-  output?: string;
-  theme?: string;
-}
-
 interface Snapshot {
   path: string;
   sha256: string;
@@ -105,6 +100,7 @@ export interface RenderManifest {
   schema_version: 1;
   generated_at: string;
   artifact_fingerprint: string;
+  run_id: string | null;
   render_iteration: number;
   improvements: Improvement[];
   slide_count: number;
@@ -124,12 +120,6 @@ export interface RenderManifest {
     platform: string;
     fonts: FontSnapshot[];
   };
-}
-
-export interface LegacyExportResult {
-  format: MarpFormat;
-  outputs: string[];
-  theme: string | null;
 }
 
 export interface RenderDeckResult {
@@ -593,7 +583,7 @@ function environmentSnapshot(workspace: string, runner: CommandRunner): RenderMa
   };
 }
 
-function readPriorReviewState(manifestPath: string, sourcePath: string): {
+function readPriorReviewState(manifestPath: string, sourcePath: string, runId: string | null): {
   renderIteration: number;
   improvements: Improvement[];
 } {
@@ -603,6 +593,7 @@ function readPriorReviewState(manifestPath: string, sourcePath: string): {
   try {
     const prior = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
     if (
+      !runId || prior.run_id !== runId ||
       !prior.source ||
       typeof prior.source !== "object" ||
       (prior.source as Record<string, unknown>).path !== sourcePath
@@ -634,75 +625,45 @@ function readPriorReviewState(manifestPath: string, sourcePath: string): {
   }
 }
 
-function writeManifest(manifestPath: string, manifest: RenderManifest): void {
-  const temporary = resolve(
-    dirname(manifestPath),
-    `.render-manifest.${randomUUID()}.tmp`
-  );
+// Keep the last complete set until all new files and checks have been produced.
+function publish(stage: string, destination: string) {
+  const backup = mkdtempSync(resolve(dirname(stage), ".marp-backup-"));
+  const changed: string[] = [];
+  const names = readdirSync(stage).filter(name => name !== "render-manifest.json");
+  names.push("render-manifest.json");
   try {
-    writeFileSync(temporary, JSON.stringify(manifest, null, 2) + "\n", {
-      encoding: "utf8",
-      flag: "wx",
-    });
-    rmSync(manifestPath, { force: true });
-    renameSync(temporary, manifestPath);
-  } finally {
-    rmSync(temporary, { force: true });
+    for (const name of names) {
+      const target = resolve(destination, name);
+      const old = resolve(backup, name);
+      if (existsSync(target)) {
+        const info = lstatSync(target);
+        if (name === "rendered-pages" ? !info.isDirectory() : !info.isFile()) {
+          throw new Error("Unexpected output type: " + target);
+        }
+        if (name === "rendered-pages") renameSync(target, old);
+        else copyFileSync(target, old);
+      }
+      changed.push(name);
+      renameSync(resolve(stage, name), target);
+    }
+  } catch (error) {
+    for (const name of changed.reverse()) {
+      const target = resolve(destination, name);
+      const old = resolve(backup, name);
+      if (name === "rendered-pages" || !existsSync(old)) rmSync(target, { recursive: true, force: true });
+      if (existsSync(old)) renameSync(old, target);
+    }
+    rmSync(backup, { recursive: true, force: true });
+    throw error;
   }
+  rmSync(backup, { recursive: true, force: true });
 }
-
-const activeDeckOutputDirectories = new Set<string>();
 
 export async function renderDeck(
   workspace: string,
   input: RenderDeckInput,
   runner: CommandRunner = synchronousCommandRunner
 ): Promise<RenderDeckResult> {
-  const outputDirectory = resolveWorkspacePath(
-    workspace,
-    input.output_dir ?? ".slide-work",
-    "output_dir",
-    { kind: "directory", mustExist: false }
-  );
-  const lockKey = process.platform === "win32"
-    ? outputDirectory.toLowerCase()
-    : outputDirectory;
-  if (activeDeckOutputDirectories.has(lockKey)) {
-    throw new Error(
-      `another deck render is already using output_dir: ${input.output_dir ?? ".slide-work"}`
-    );
-  }
-  activeDeckOutputDirectories.add(lockKey);
-  try {
-    return await renderDeckUnlocked(workspace, input, runner);
-  } finally {
-    activeDeckOutputDirectories.delete(lockKey);
-  }
-}
-
-async function renderDeckUnlocked(
-  workspace: string,
-  input: RenderDeckInput,
-  runner: CommandRunner = synchronousCommandRunner
-): Promise<RenderDeckResult> {
-  const sourcePath = resolveWorkspacePath(workspace, input.source, "source", {
-    kind: "input",
-    extensions: [".md"],
-  });
-  const themePath = input.theme
-    ? resolveWorkspacePath(workspace, input.theme, "theme", {
-        kind: "input",
-        extensions: [".css"],
-      })
-    : undefined;
-  const outputDirectory = resolveWorkspacePath(
-    workspace,
-    input.output_dir ?? ".slide-work",
-    "output_dir",
-    { kind: "directory", mustExist: false }
-  );
-  assertDistinctPaths(outputDirectory, [sourcePath, themePath]);
-
   const requestedFormats: MarpFormat[] = input.formats ?? ["pdf", "png"];
   if (requestedFormats.length === 0) {
     throw new Error("formats must contain at least one format");
@@ -717,6 +678,44 @@ async function renderDeckUnlocked(
   if (new Set(requestedFormats).size !== requestedFormats.length) {
     throw new Error("formats must not contain duplicates");
   }
+  const destination = resolveWorkspacePath(workspace, input.output_dir ?? ".slide-work",
+    "output_dir", { kind: "directory", mustExist: false });
+  mkdirSync(destination, { recursive: true });
+  const lock = resolve(destination, ".render.lock");
+  try {
+    mkdirSync(lock);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new Error("Render already locked: " + lock);
+    throw error;
+  }
+  try {
+    const stage = mkdtempSync(resolve(dirname(destination), ".marp-render-"));
+    try {
+      return await renderDeckUnlocked(workspace, input, runner, destination, stage, requestedFormats);
+    } finally {
+      rmSync(stage, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(lock, { recursive: true, force: true });
+  }
+}
+
+async function renderDeckUnlocked(
+  workspace: string, input: RenderDeckInput, runner: CommandRunner,
+  destination: string, outputDirectory: string, requestedFormats: MarpFormat[]
+): Promise<RenderDeckResult> {
+  const sourcePath = resolveWorkspacePath(workspace, input.source, "source", {
+    kind: "input",
+    extensions: [".md"],
+  });
+  const themePath = input.theme
+    ? resolveWorkspacePath(workspace, input.theme, "theme", {
+        kind: "input",
+        extensions: [".css"],
+      })
+    : undefined;
+  assertDistinctPaths(destination, [sourcePath, themePath]);
+
   // Review artifacts are part of every deterministic render, not an optional
   // export format. This keeps machine QA and lifecycle finalization valid even
   // when the caller only asks for PDF, HTML, or PPTX deliverables.
@@ -740,11 +739,14 @@ async function renderDeckUnlocked(
   }
   const theme = themePath ? readFileSync(themePath, "utf8") : undefined;
   const slideCount = countSlides(source, theme);
-  mkdirSync(outputDirectory, { recursive: true });
-  const requestPath = findRequiredControlFile(workspace, outputDirectory, "request.yaml");
+  const statePath = resolveWorkspacePath(workspace, ".slide-work/run-state.json", "state", { kind: "input", mustExist: false });
+  const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : null;
+  const runId = state?.run_id ?? null;
+  if (state?.session_id && state.session_id !== (process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID)) throw new Error("Run belongs to another session. Use resume first.");
+  const requestPath = findRequiredControlFile(workspace, destination, "request.yaml");
   const assetManifestPath = findRequiredControlFile(
     workspace,
-    outputDirectory,
+    destination,
     "asset-manifest.json"
   );
   const listedAssetPaths = collectListedAssetPaths(workspace, assetManifestPath);
@@ -780,7 +782,7 @@ async function renderDeckUnlocked(
     ...assetPaths,
   ].filter((path): path is string => Boolean(path));
   for (const inputPath of protectedInputs) {
-    if (isPathInside(pageDirectory, inputPath, true)) {
+    if (isPathInside(resolve(destination, "rendered-pages"), inputPath, true)) {
       throw new Error(
         `rendered-pages would overwrite an input file: ${toWorkspaceRelative(workspace, inputPath)}`
       );
@@ -796,16 +798,15 @@ async function renderDeckUnlocked(
     resolve(outputDirectory, "machine-qa.json"),
     resolve(outputDirectory, ".machine-qa-render.html"),
   ];
-  plannedFiles.forEach((filePath) => assertDistinctPaths(filePath, protectedInputs));
+  plannedFiles.forEach((filePath) => assertDistinctPaths(resolve(destination, basename(filePath)), protectedInputs));
 
-  const prior = readPriorReviewState(manifestPath, sourceSnapshot.path);
+  const prior = readPriorReviewState(resolve(destination, "render-manifest.json"), sourceSnapshot.path, runId);
   const outputs: OutputSnapshot[] = [];
   let pageImages: PageImage[] = [];
   let contactSheet: RenderManifest["contact_sheet"] = null;
 
   for (const format of formats) {
     if (format === "png") {
-      rmSync(pageDirectory, { recursive: true, force: true });
       mkdirSync(pageDirectory, { recursive: true });
       const rawOutput = resolve(pageDirectory, "page.png");
       runMarp(
@@ -825,7 +826,6 @@ async function renderDeckUnlocked(
         );
       }
       const contactSheetPath = resolve(outputDirectory, "contact-sheet.png");
-      rmSync(contactSheetPath, { force: true });
       contactSheet = await renderContactSheet(
         workspace,
         contactSheetPath,
@@ -835,7 +835,6 @@ async function renderDeckUnlocked(
     }
     const outputPath = resolve(outputDirectory, `${deckStem}${formatExtension(format)}`);
     assertDistinctPaths(outputPath, [sourcePath, themePath, requestPath, assetManifestPath]);
-    rmSync(outputPath, { force: true });
     runMarp(
       workspace,
       sourcePath,
@@ -852,7 +851,6 @@ async function renderDeckUnlocked(
   }
 
   const notesPath = resolve(outputDirectory, `${deckStem}-notes.txt`);
-  rmSync(notesPath, { force: true });
   runMarp(
     workspace,
     sourcePath,
@@ -877,6 +875,7 @@ async function renderDeckUnlocked(
     schema_version: 1,
     generated_at: new Date().toISOString(),
     artifact_fingerprint: computeArtifactFingerprint(fingerprintFiles),
+    run_id: runId,
     render_iteration: prior.renderIteration,
     improvements,
     slide_count: slideCount,
@@ -890,7 +889,7 @@ async function renderDeckUnlocked(
     contact_sheet: contactSheet,
     environment: environmentSnapshot(workspace, runner),
   };
-  writeManifest(manifestPath, manifest);
+
 
   const requestedHtml = outputs.find((output) => output.format === "html");
   const temporaryQaHtml = requestedHtml
@@ -900,7 +899,6 @@ async function renderDeckUnlocked(
     ? resolve(workspace, requestedHtml.path)
     : temporaryQaHtml!;
   if (temporaryQaHtml) {
-    rmSync(temporaryQaHtml, { force: true });
     runMarp(
       workspace,
       sourcePath,
@@ -925,139 +923,24 @@ async function renderDeckUnlocked(
   } finally {
     if (temporaryQaHtml) rmSync(temporaryQaHtml, { force: true });
   }
+  if (machineQa.status !== "pass") {
+    const failed = Object.entries(machineQa.checks).filter(([, check]) => check.status !== "pass");
+    throw new Error("Machine QA failed: " + JSON.stringify(Object.fromEntries(failed)));
+  }
+  const finalPath = (file: string) => resolve(destination, relative(outputDirectory, file));
+  for (const item of [...outputs, ...pageImages, contactSheet]) {
+    if (item) item.path = toWorkspaceRelative(workspace, finalPath(resolve(workspace, item.path)));
+  }
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { flag: "wx" });
+  if (state) {
+    const latest = JSON.parse(readFileSync(statePath, "utf8"));
+    if (latest.run_id !== runId || latest.session_id !== state.session_id) throw new Error("Run changed during render");
+  }
+  publish(outputDirectory, destination);
   return {
-    manifest_path: toWorkspaceRelative(workspace, manifestPath),
-    machine_qa_path: machineQaSummaryPath(workspace, machineQaPath),
+    manifest_path: toWorkspaceRelative(workspace, finalPath(manifestPath)),
+    machine_qa_path: machineQaSummaryPath(workspace, finalPath(machineQaPath)),
     manifest,
     machine_qa: machineQa,
-  };
-}
-
-function legacyOutputPath(
-  workspace: string,
-  sourcePath: string,
-  format: MarpFormat,
-  output?: string
-): string {
-  if (output) {
-    return resolveWorkspacePath(workspace, output, "output", {
-      kind: "output",
-      extensions: [formatExtension(format)],
-      mustExist: false,
-    });
-  }
-  const defaultPath = sourcePath.replace(/\.md$/i, formatExtension(format));
-  return resolveWorkspacePath(
-    workspace,
-    toWorkspaceRelative(workspace, defaultPath),
-    "output",
-    {
-      kind: "output",
-      extensions: [formatExtension(format)],
-      mustExist: false,
-    }
-  );
-}
-
-function collectLegacyPngs(workspace: string, outputPath: string): string[] {
-  const directory = dirname(outputPath);
-  const stem = basename(outputPath, extname(outputPath));
-  const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  for (const entry of readdirSync(directory)) {
-    const match = entry.match(new RegExp(`^${escaped}\\.(\\d+)\\.png$`, "i"));
-    if (!match) continue;
-    const target = `${stem}-${String(Number(match[1])).padStart(3, "0")}.png`;
-    renameSync(resolve(directory, entry), resolve(directory, target));
-  }
-  return readdirSync(directory)
-    .map((name) => ({ name, match: name.match(new RegExp(`^${escaped}-(\\d+)\\.png$`, "i")) }))
-    .filter((entry): entry is { name: string; match: RegExpMatchArray } => Boolean(entry.match))
-    .sort((a, b) => Number(a.match[1]) - Number(b.match[1]))
-    .map((entry) => toWorkspaceRelative(workspace, resolve(directory, entry.name)));
-}
-
-export function renderLegacyExport(
-  workspace: string,
-  input: LegacyExportInput,
-  runner: CommandRunner = synchronousCommandRunner
-): LegacyExportResult {
-  const sourcePath = resolveWorkspacePath(workspace, input.source, "source", {
-    kind: "input",
-    extensions: [".md"],
-  });
-  const themePath = input.theme
-    ? resolveWorkspacePath(workspace, input.theme, "theme", {
-        kind: "input",
-        extensions: [".css"],
-      })
-    : undefined;
-  const outputPath = legacyOutputPath(
-    workspace,
-    sourcePath,
-    input.format,
-    input.output
-  );
-  assertDistinctPaths(outputPath, [sourcePath, themePath]);
-  const source = readFileSync(sourcePath, "utf8");
-  if (!hasMarpFrontmatter(source)) {
-    throw new Error(`source does not contain 'marp: true' in YAML frontmatter: ${input.source}`);
-  }
-  if (hasEnabledHtmlFrontmatter(source)) {
-    throw new Error("frontmatter html: true is disabled; use static SVG and HTML-free slide content");
-  }
-  if (hasHeadingDividerFrontmatter(source)) {
-    throw new Error("frontmatter headingDivider is not supported; use literal '---' slide boundaries");
-  }
-  const assetPaths = discoverDeckAssets(workspace, sourcePath, themePath);
-  assertDistinctPaths(outputPath, [sourcePath, themePath, ...assetPaths]);
-  if (input.format === "png") {
-    const outputStem = basename(outputPath, ".png");
-    const escapedStem = outputStem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const pagePattern = new RegExp(`^${escapedStem}(?:\\.|-)\\d+\\.png$`, "i");
-    for (const assetPath of assetPaths) {
-      if (dirname(assetPath) === dirname(outputPath) && pagePattern.test(basename(assetPath))) {
-        throw new Error(
-          `PNG export would overwrite an input asset: ${toWorkspaceRelative(workspace, assetPath)}`
-        );
-      }
-    }
-  }
-  mkdirSync(dirname(outputPath), { recursive: true });
-  if (input.format === "png") {
-    const stem = basename(outputPath, ".png").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    for (const entry of readdirSync(dirname(outputPath))) {
-      if (new RegExp(`^${stem}(?:\\.|-)\\d+\\.png$`, "i").test(entry)) {
-        rmSync(resolve(dirname(outputPath), entry), { force: true });
-      }
-    }
-  } else {
-    rmSync(outputPath, { force: true });
-  }
-  runMarp(
-    workspace,
-    sourcePath,
-    outputPath,
-    input.format,
-    themePath,
-    input.format === "png" ? 2 : 1,
-    runner
-  );
-  const outputs =
-    input.format === "png"
-      ? collectLegacyPngs(workspace, outputPath)
-      : [toWorkspaceRelative(workspace, outputPath)];
-  if (
-    outputs.length === 0 ||
-    outputs.some((file) => {
-      const absolute = resolve(workspace, file);
-      return !existsSync(absolute) || statSync(absolute).size === 0;
-    })
-  ) {
-    throw new Error(`Marp did not create ${input.format} output`);
-  }
-  return {
-    format: input.format,
-    outputs,
-    theme: themePath ? toWorkspaceRelative(workspace, themePath) : null,
   };
 }

@@ -1,6 +1,6 @@
 # marp-slide
 
-元資料から、手順や比較を図解した Marp スライドを作る Claude Code プラグインです。読み手と目的を伝えると、構成の作成から各ページの読みやすさの確認まで進めます。完成した資料は PDF で共有でき、原稿は Markdown で編集できます。
+元資料から、手順や比較を図解した Marp スライドを作る Claude Code・Codex 用プラグインです。読み手と目的を伝えると、構成の作成から各ページの読みやすさの確認まで進めます。完成した資料は PDF で共有でき、原稿は Markdown で編集できます。
 
 ## 作成例｜Spec Kit の使い方
 
@@ -23,14 +23,14 @@
 
 ## インストール
 
-最新版の Claude Code、Git、Docker を用意してください。Docker はスライドの描画に使います。Node.js のインストールは不要です。
+最新版の Claude Code、Git、Docker を用意してください。Docker はスライドの描画に使います。Claude Code の資料作成時の終了チェックには Bash（Windows では Git Bash）を使います。
 
-1. Docker を起動し、ターミナルで次のコマンドを実行します。
+1. Docker を起動し、ターミナルで次のコマンドを実行します。旧版から更新する場合も、更新したリポジトリで新しいイメージをビルドしてください。
 
    ```bash
    git clone https://github.com/m-hikichi/marp-slide.git
    cd marp-slide
-   docker build -t marp-mcp-server ./mcp-server
+   docker build -t marp-slide-renderer ./renderer
    ```
 
 2. 元資料を置いた作業フォルダで Claude Code を開き、次を実行します。
@@ -40,6 +40,23 @@
    ```
 
 3. Claude Code を再起動します。資料を作るときも Docker は起動したままにしてください。
+
+## 起動範囲と Codex での利用
+
+Claude Code では `/marp-slide:create`、Codex では `$slide-authoring` を明示して開始します。独立レビューだけを依頼する場合は、それぞれ `/marp-slide:slide-review`、`$slide-review` を使います。Codex では上記の Docker イメージを用意し、ルートの `plugin.json` を含むプラグイン全体を導入してください。スキルのフォルダだけでは実行スクリプトや担当者の指示が不足します。独立レビューにはサブエージェントと画像の閲覧が必要です。
+
+- プラグイン全体のフックと専用エージェントは登録しません。通常の会話で回答を終了しても、このプラグインから Docker やレビュー担当を起動しません。
+- Claude Code では `/marp-slide:create` または `/marp-slide:slide-authoring` を起動した会話だけに Stop フックを登録します。フックが許可されている場合、同じセッションの `active` 状態だけが終了を止めます。納品後も会話を離れるまでは状態確認が残ります。レビュー単独の起動ではフックを登録しません。
+- Codex では自動の終了フックを使いません。進行役が制作手順の中で `finalize` と `gate` を実行し、完了を確認してから納品します。
+- `init` が環境変数 `CLAUDE_CODE_SESSION_ID` または `CODEX_THREAD_ID` を記録します。ID がない旧データや別セッションは終了を止めません。作業ファイルはフォルダごとに1組です。複数の資料を並行して作る場合はフォルダを分けてください。
+- 納品時には `finalize` で検証します。完了後の再検証は作業フォルダから `node <プラグインのパス>/scripts/marp-slide.mjs gate` で実行できます。
+- 描画は `scripts/run-cli.ps1` または `scripts/run-cli.sh` の `render pdf png` と `chart SPEC [DATA [OUTPUT]]` で実行します。詳しくは[レンダラーの使い方](renderer/README.md)を参照してください。
+
+### 作業の引き継ぎ
+
+別の会話から作成中の資料を引き継ぐ場合は、元の会話で作業を停止してから、新しい会話でランチャーの `resume` を実行します。作業内容と進行状態は保持され、以前の会話からの状態変更は拒否されます。確認待ちを解除する場合は `set-status --status active` を使います。
+
+旧版から更新した後は、作成中の資料を新しいイメージで再描画して再レビューしてください。旧版の描画記録には作業 ID がないため、以前の改善履歴は新しい判定に使えません。
 
 ## 使い方
 

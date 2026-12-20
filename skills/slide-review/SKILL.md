@@ -1,15 +1,18 @@
 ---
 name: slide-review
 description: Marp資料の初見・内容・視覚レビューを独立して実施し、rubric v4の証跡を統合・検証する。生成済み資料の審査と制作後の品質確認に使う。
+disable-model-invocation: true
 model: opus
 effort: xhigh
 ---
+
+最初に [共通の担当分担](../delegation.md) を読み、担当ごとに新しいコンテキストを使う。
 
 # Slide review
 
 統合記録の雛形は`$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/templates/review-template.json`を使う。placeholderを実際の観測で置き換え、判定はschemaと検証結果に従う。
 
-品質基準は`$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/guidelines/quality-assurance.md`、形式契約は`$CLAUDE_PLUGIN_ROOT/schemas/review.schema.json`、担当別指示は`$CLAUDE_PLUGIN_ROOT/agents/`を正本とする。
+品質基準は`$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/guidelines/quality-assurance.md`、形式契約は`$CLAUDE_PLUGIN_ROOT/schemas/review.schema.json`、担当別指示は`$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/references/roles/`を正本とする。
 
 CLIはPowerShellで `& "$env:CLAUDE_PLUGIN_ROOT/scripts/run-cli.ps1"`、POSIXで `bash "$CLAUDE_PLUGIN_ROOT/scripts/run-cli.sh"` を使う。以下の `<marp-slide-cli>` はこのlauncherを表す。
 
@@ -29,7 +32,7 @@ CLIはPowerShellで `& "$env:CLAUDE_PLUGIN_ROOT/scripts/run-cli.ps1"`、POSIXで
 
 machine QAのpassを手で捏造しない。critical/major、hard gate fail、評価3以下が残る状態をpassにしない。reviewerが実画像を見られない場合は `blocked` とし、自己判定でpassを作らない。
 
-統合後は `<marp-slide-cli> validate-review --root .` で厳密schemaとartifact整合を検証する。
+統合後は `<marp-slide-cli> validate-review --root .` で厳密schemaとartifact整合を検証する。単独のレビューでは `--no-sync-state` を追加して制作状態を変更しない。
 
 ### 必須の修正と再検証
 

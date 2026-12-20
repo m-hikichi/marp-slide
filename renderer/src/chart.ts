@@ -190,7 +190,6 @@ function writeSvg(outputPath: string, svg: string): void {
   );
   try {
     writeFileSync(temporary, svg, { encoding: "utf8", flag: "wx" });
-    rmSync(outputPath, { force: true });
     renameSync(temporary, outputPath);
   } finally {
     rmSync(temporary, { force: true });

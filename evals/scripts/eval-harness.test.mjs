@@ -133,4 +133,13 @@ test('init, blind packaging, and acceptance are reproducible', async () => {
   const accepted = run(['acceptance', '--workspace', workspace]);
   assert.equal(JSON.parse(accepted.stdout).pass, true);
   assert.equal((await json(join(iterationDir, 'acceptance-report.json'))).candidate_preferences, 5);
+  const reviewPath = join(iterationDir, 'blind-review', manifest.evals[0].directory, 'review.json');
+  const review = await json(reviewPath);
+  for (const change of [{eval_id: -1}, {schema_version: 0}]) {
+    await writeJson(reviewPath, {...review, ...change});
+    run(['acceptance', '--workspace', workspace], 1);
+  }
+  await writeJson(reviewPath, review);
+  await writeJson(join(iterationDir, 'run-manifest.json'), {...manifest, policy_sha256: 'changed'});
+  run(['acceptance', '--workspace', workspace], 1);
 });

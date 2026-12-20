@@ -22,8 +22,14 @@ if [ "$EXPECT_ROOT" -eq 1 ]; then
   exit 1
 fi
 
-# Stop hooks call `gate` for every Claude Code turn. Avoid requiring Node or
-# Docker when the selected workspace has no active marp-slide run marker.
+if [[ ${1:-} == render || ${1:-} == chart ]]; then
+  docker_args=()
+  while IFS= read -r arg; do docker_args+=("$arg"); done < "$SCRIPT_DIR/render.args"
+  cd "$WORKSPACE"
+  MSYS_NO_PATHCONV=1 exec docker "${docker_args[@]}" marp-slide-renderer "${FORWARDED_ARGS[@]}"
+fi
+
+# Skip runtime startup for an unscoped manual gate.
 if [ "${1:-}" = "gate" ]; then
   if [ ! -f "$WORKSPACE/.slide-work/run-state.json" ]; then
     exit 0
@@ -35,7 +41,7 @@ if command -v node >/dev/null 2>&1; then
 fi
 
 if ! command -v docker >/dev/null 2>&1; then
-  echo "marp-slide requires either Node.js or Docker with the marp-mcp-server image" >&2
+  echo "marp-slide requires either Node.js or Docker with the marp-slide-renderer image" >&2
   exit 1
 fi
 
@@ -44,11 +50,15 @@ if [ "${1:-}" = "gate" ]; then
   WORKSPACE_MODE=ro
 fi
 
-exec docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
-  --entrypoint node \
+if command -v cygpath >/dev/null; then
+  PLUGIN_ROOT=$(cygpath -m "$PLUGIN_ROOT")
+  WORKSPACE=$(cygpath -m "$WORKSPACE")
+fi
+MSYS_NO_PATHCONV=1 exec docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+  -e CLAUDE_CODE_SESSION_ID -e CODEX_THREAD_ID --entrypoint node \
   -v "$PLUGIN_ROOT:/plugin:ro" \
   -v "$WORKSPACE:/workspace:$WORKSPACE_MODE" \
   --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
   -w /workspace \
-  marp-mcp-server \
+  marp-slide-renderer \
   /plugin/scripts/marp-slide.mjs "${FORWARDED_ARGS[@]}" --root /workspace

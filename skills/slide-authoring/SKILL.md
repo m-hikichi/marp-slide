@@ -1,9 +1,18 @@
 ---
 name: slide-authoring
-description: Marpで、意思決定資料、分析read-ahead、研修、研究報告などを高品質に設計・制作する。構成担当・原稿担当・3人の独立レビュー担当のチームで、文章を図解（カード・手順・比較・状態の札）へ置き換えたスライドを、追加の指示なしで作り切る。ユーザーが「スライドを作る」「Marp資料」「プレゼンを見やすく」「図やグラフを使った資料」と依頼したら使う。
+description: 明示的な依頼に基づき、Marp 資料の構成・制作・独立レビュー・納品を行う。
+disable-model-invocation: true
 model: opus
 effort: xhigh
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/stop.sh"'
+          timeout: 10
 ---
+
+最初に [共通の担当分担](../delegation.md) を読み、担当ごとに新しいコンテキストを使う。
 
 # Marp Slide
 
@@ -23,7 +32,7 @@ effort: xhigh
 
 **ユーザーに途中で確認しない。** 依頼文と元資料から決められることは決めて進め、判断の理由を記録する。止まってよいのは、元資料が読めない、資料の主題や聞き手が依頼から全く読み取れない、のように誰が考えても決められないときだけ。足りない事実は資料に「未確認」と書いて進む。ユーザーが明示的に途中確認を求めたときだけ `approval_mode: single-checkpoint` にする。
 
-担当へ渡す指示には、依頼文の原文、元資料の場所、作業フォルダ、前の担当の返答を入れる。担当の返答をうのみにせず、書かれたファイルを自分で開いて確かめる。
+初見担当には slide-review の指定入力だけを渡す。それ以外の担当へ渡す指示には、依頼文の原文、元資料の場所、作業フォルダ、前の担当の返答を入れる。担当の返答をうのみにせず、書かれたファイルを自分で開いて確かめる。
 
 ## 成果物と完了条件
 
@@ -43,7 +52,7 @@ effort: xhigh
 <marp-slide-cli> init --root .
 ```
 
-最初に必ず `init` を実行する（無いと `validate-review` が失敗する。既存のファイルは上書きされない）。`lint` は、手順3で `integrated_approval` を埋めるまで通らない。それより前のlint失敗がこの欄だけなら、そのまま進む。
+新規作成時に `init` を実行する（無いと `validate-review` が失敗する。既存のファイルは上書きされない）。同じ作業の続きなら初期化を省く。別セッションから引き継ぐ明示的な依頼がある場合のみ `<marp-slide-cli> resume --root .` で所有権を移す。`lint` は、手順3で `integrated_approval` を埋めるまで通らない。それより前のlint失敗がこの欄だけなら、そのまま進む。
 
 ## 1. 依頼を記録する（進行役）
 
@@ -67,13 +76,13 @@ effort: xhigh
 
 ## 3. 構図を決める（slide-designer + 進行役）
 
-`slide-designer` に、資料の中心になるページ（「本日の要点」、無ければ主張がいちばん強い本編ページ）を実内容で3つの異なる構図（色違いではなく、パターンや分け方の違い）にレンダーさせる。3案は本番の原稿と分け、`.slide-work/composition/options.md`（3ページ）に書いて `output_dir: ".slide-work/composition"` でレンダーする（本番のレンダー回数に数えない）。聞き手と目的に最も合う案を進行役が選び、`deck-plan.json` の `integrated_approval` に `mode`、3案、推奨、選択、`approved_at`、理由を記録する（`options` は3つの短い文、`recommended` と `selected` はそのうちの1つと同じ文字列、`approved_at` はISO 8601の日時）。`single-checkpoint` のときだけ、タイトル一覧と3案の画像をユーザーへ一度に示し、提示の直前に `<marp-slide-cli> set-status --root . --status needs_user --message "統合デザイン案の確認待ち"`、回答後に `--status active` を実行する。
+`slide-designer` に、資料の中心になるページ（「本日の要点」、無ければ主張がいちばん強い本編ページ）を実内容で3つの異なる構図（色違いではなく、パターンや分け方の違い）にレンダーさせる。3案は本番の原稿と分け、`.slide-work/composition/options.md`（3ページ）に書いて `<marp-slide-cli> render png --source .slide-work/composition/options.md --output-dir .slide-work/composition` でレンダーする（本番のレンダー回数に数えない）。聞き手と目的に最も合う案を進行役が選び、`deck-plan.json` の `integrated_approval` に `mode`、3案、推奨、選択、`approved_at`、理由を記録する（`options` は3つの短い文、`recommended` と `selected` はそのうちの1つと同じ文字列、`approved_at` はISO 8601の日時）。`single-checkpoint` のときだけ、タイトル一覧と3案の画像をユーザーへ一度に示し、提示の直前に `<marp-slide-cli> set-status --root . --status needs_user --message "統合デザイン案の確認待ち"`、回答後に `--status active` を実行する。
 
 ## 4. 原稿を組む（slide-designer）
 
-`slide-designer` に全ページを組ませる。担当は自分でlint・レンダー・画像確認・修正まで行う。レンダーは次で行う（`formats` はreview用 `png` と `request.output_formats` の和集合）。
+`slide-designer` に全ページを組ませる。担当は自分でlint・レンダー・画像確認・修正まで行う。レンダーは次で行う（`formats` はreview用 `png` と `request.output_formats` の和集合。`notes` は自動生成されるので引数から除く）。
 
-`marp_render_deck({source: "slides/presentation.md", theme: "slides/theme.css", formats: ["pdf", "png"], output_dir: ".slide-work", image_scale: 2})`
+`<marp-slide-cli> render pdf png`
 
 戻ったら、進行役もcontact sheetを開き、**文字ばかりに見えるページ**が残っていないかを見る。残っていれば、ページ番号と「何の関係を、どのパターンにするか」を添えて直させる。構成に原因があれば `story-architect` へ戻す。
 
@@ -85,7 +94,7 @@ rendererや必要入力へアクセスできず進行不能なら、原因と再
 
 ## 6. 完了を検証して納品する
 
-`<marp-slide-cli> finalize --root .` で、現行fingerprint、rubric v4 pass、実PNG数とスライド数、PNG hash・寸法、2回以上のrender、現iterationの改善履歴を検証する。指定された形式とnotesを渡す。最終報告には、既定で決めたこと、資料に「未確認」と書いたこと、未解決のminor、素材のライセンス条件を含める。
+`<marp-slide-cli> finalize --root .` で、現行fingerprint、rubric v4 pass、実PNG数とスライド数、PNG hash・寸法、2回以上のrender、現iterationの改善履歴を検証する。続けて `<marp-slide-cli> gate --root .` を実行する。両コマンドが成功し、gate の結果が `completed: true` の場合だけ指定された形式とnotesを渡す。失敗時は原因を修正して再検証する。最終報告には、既定で決めたこと、資料に「未確認」と書いたこと、未解決のminor、素材のライセンス条件を含める。
 
 統合時は `audience-review.json` の契約フィールドを `audience_review` へ、視覚レビューの `manual_resolutions` もそのまま統合する。3つの独立ファイルを残し、fingerprint・attempt・iterationを一致させる。機械QAは測定済みの範囲の判定であり、未測定箇所の手動合格を捏造しない。
 

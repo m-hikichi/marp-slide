@@ -716,8 +716,10 @@ async function createBlindPackage(options) {
   return { blind_dir: blindDir, mapping: mappingPath, eval_count: assignments.length };
 }
 
-function validateCompletedReview(review, policy, label) {
+function validateCompletedReview(review, policy, label, evalId) {
   const errors = [];
+  if (review.schema_version !== 1) errors.push(label + ': invalid review schema version');
+  if (review.eval_id !== evalId) errors.push(label + ': review eval_id mismatch');
   if (!['A', 'B', 'TIE'].includes(review.preferred)) errors.push(`${label}: preferred must be A, B, or TIE`);
   if (typeof review.reviewer_id !== 'string' || !review.reviewer_id.trim()) errors.push(`${label}: reviewer_id is required`);
   if (typeof review.reasoning !== 'string' || !review.reasoning.trim()) errors.push(`${label}: reasoning is required`);
@@ -752,6 +754,7 @@ async function evaluateAcceptance(options) {
   const runManifest = await readJson(join(iterationDir, 'run-manifest.json'));
   const mapping = await readJson(join(workspace, '_private', `blind-map.iteration-${iteration}.json`));
   const issues = [];
+  if (runManifest.policy_sha256 !== await sha256File(POLICY_PATH)) issues.push('Acceptance policy changed since init');
   const cases = [];
   let candidatePreferences = 0;
 
@@ -763,7 +766,7 @@ async function evaluateAcceptance(options) {
     }
     const reviewPath = join(iterationDir, 'blind-review', item.directory, 'review.json');
     const review = await readJson(reviewPath);
-    issues.push(...validateCompletedReview(review, policy, reviewPath));
+    issues.push(...validateCompletedReview(review, policy, reviewPath, item.eval_id));
     const candidateLabel = assignment.labels.A === 'with_skill' ? 'A' : 'B';
     const baselineLabel = candidateLabel === 'A' ? 'B' : 'A';
     const candidatePreferred = review.preferred === candidateLabel;

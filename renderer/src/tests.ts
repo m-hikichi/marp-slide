@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createServer } from "./index.js";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { renderChart } from "./chart.js";
 import { classifyGeometryMeasurements, inspectRenderedHtml } from "./machine-qa.js";
 import { readabilityPolicy } from "./readability.js";
@@ -63,12 +64,12 @@ test("browser QA measures placed SVG labels and records unmeasurable contrast", 
   } finally { rmSync(root, {recursive: true, force: true}); }
 });
 
-test("MCP server registers all renderer tools without side effects", () => {
-  const workspace = mkdtempSync(join(tmpdir(), "marp-server-test-"));
-  try {
-    assert(createServer(workspace));
-  } finally {
-    rmSync(workspace, { recursive: true, force: true });
+test("CLI rejects invalid commands, formats and chart arguments", () => {
+  const cli = fileURLToPath(new URL("./cli.js", import.meta.url));
+  for (const args of [[], ["unknown"], ["render", "exe"], ["chart"]]) {
+    const result = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Usage: render|formats must use only/);
   }
 });
 
@@ -403,4 +404,63 @@ test("Vega-Lite chart renderer hydrates explicit local data and emits static SVG
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }
+});
+
+test("CLI publishes a deck, isolates alternatives and preserves good files on failure", { skip: !process.env.IS_DOCKER }, t => {
+  const cwd = mkdtempSync(join(tmpdir(), "marp-cli-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const work = join(cwd, ".slide-work");
+  const slides = join(cwd, "slides");
+  mkdirSync(slides);
+  mkdirSync(join(work, "composition"), { recursive: true });
+  const write = (name: string, data: string) => writeFileSync(join(work, name), data);
+  const deck = "---\nmarp: true\n---\n# Example\n";
+  writeFileSync(join(slides, "presentation.md"), deck);
+  writeFileSync(join(slides, "theme.css"), "/* @theme demo */\nsection { color: black; background: white; }");
+  write("asset-manifest.json", '{"schema_version":1,"assets":[]}');
+  write("run-state.json", '{"run_id":"first"}');
+  write("request.yaml", "delivery_mode: hybrid\naccessibility_target: standard\n");
+  const cli = fileURLToPath(new URL("./cli.js", import.meta.url));
+  function run(args: string[], expected = 0) {
+    const result = spawnSync(process.execPath, [cli, "render", ...args], { cwd, encoding: "utf8" });
+    assert.equal(result.status, expected, result.stderr);
+    return expected ? result.stderr : JSON.parse(result.stdout);
+  }
+  const first = run([]);
+  assert.equal(first.manifest.render_iteration, 1);
+  assert.equal(first.machine_qa.run_id, "first");
+  assert.equal(first.machine_qa.render_iteration, 1);
+  const saved = ["presentation.pdf", "rendered-pages/page-001.png", "render-manifest.json", "machine-qa.json"]
+    .map(name => [name, readFileSync(join(work, name))] as const);
+  assert.equal(saved[0][1].subarray(0, 5).toString(), "%PDF-");
+  write("composition/options.md", deck + "\n---\n# Two\n\n---\n# Three\n");
+  const preview = run(["png", "--source", ".slide-work/composition/options.md", "--output-dir", ".slide-work/composition"]);
+  assert.equal(preview.manifest.page_images.length, 3);
+  assert.equal(preview.manifest.page_images[0].path, ".slide-work/composition/rendered-pages/page-001.png");
+  mkdirSync(join(work, ".render.lock"));
+  assert.match(run([], 1), /locked/);
+  rmSync(join(work, ".render.lock"), { recursive: true });
+  write("request.yaml", "delivery_mode: invalid\n");
+  assert.match(run(["png"], 1), /delivery_mode/);
+  write("request.yaml", "delivery_mode: hybrid\naccessibility_target: standard\n");
+  writeFileSync(join(slides, "presentation.md"), deck + "\n<style>h1 {font-size: 1px !important}</style>\n");
+  assert.match(run(["png"], 1), /Machine QA failed/);
+  writeFileSync(join(slides, "presentation.md"), deck);
+  for (const [name, bytes] of saved) assert.deepEqual(readFileSync(join(work, name)), bytes);
+
+  // Force publication to fail on the last file, after the new pages have been installed.
+  const manifest = join(work, "render-manifest.json");
+  renameSync(manifest, manifest + ".saved");
+  mkdirSync(manifest);
+  writeFileSync(join(slides, "presentation.md"), deck.replace("Example", "Changed"));
+  assert.match(run(["png"], 1), /Unexpected output type/);
+  rmSync(manifest, { recursive: true });
+  renameSync(manifest + ".saved", manifest);
+  for (const [name, bytes] of saved) assert.deepEqual(readFileSync(join(work, name)), bytes);
+  writeFileSync(join(slides, "presentation.md"), deck);
+  write("run-state.json", '{"run_id":"second"}');
+  const next = run(["png"]);
+  assert.equal(next.manifest.render_iteration, 1);
+  assert.deepEqual(next.manifest.improvements, []);
+  assert.equal(next.manifest.run_id, "second");
 });

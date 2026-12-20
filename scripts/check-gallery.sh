@@ -39,4 +39,4 @@ if command -v cygpath >/dev/null; then
   export MSYS_NO_PATHCONV=1
 fi
 docker run --rm --network none --entrypoint node --tmpfs /tmp:rw,size=1g --tmpfs /dev/shm:rw,size=512m \
-  -e WORKSPACE_DIR=/workspace -v "$mount_dir:/workspace" -w /workspace "${MARP_IMAGE:-marp-mcp-server}" /workspace/check.mjs
+  -v "$mount_dir:/workspace" -w /workspace "${MARP_IMAGE:-marp-slide-renderer}" /workspace/check.mjs

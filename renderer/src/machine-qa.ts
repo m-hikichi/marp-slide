@@ -62,6 +62,8 @@ export interface MachineQaReport {
   generated_at: string;
   source: { path: string; sha256: string };
   artifact_fingerprint: string;
+  run_id: string | null;
+  render_iteration: number;
   status: "pass" | "fail";
   checks: {
     page_count: {
@@ -611,6 +613,8 @@ export async function writeMachineQa(options: {
     generated_at: new Date().toISOString(),
     source: options.manifest.source,
     artifact_fingerprint: options.manifest.artifact_fingerprint,
+    run_id: options.manifest.run_id,
+    render_iteration: options.manifest.render_iteration,
     status: "pass",
     checks: {
       page_count: {
@@ -671,7 +675,6 @@ export async function writeMachineQa(options: {
       encoding: "utf8",
       flag: "wx",
     });
-    rmSync(options.outputPath, { force: true });
     renameSync(temporary, options.outputPath);
   } finally {
     rmSync(temporary, { force: true });

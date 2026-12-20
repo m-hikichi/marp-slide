@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -17,6 +17,7 @@ import {
   finalizeRun,
   gateRun,
   initializeRun,
+  resumeRun,
   lintDeck,
   parseSimpleYaml,
   pngDimensions,
@@ -221,7 +222,7 @@ async function createWorkspace({
       },
     ],
   });
-  await initializeRun({ root });
+  const { state } = await initializeRun({ root });
 
   for (let page = 1; page <= 2; page += 1) {
     await writeFile(path.join(root, '.slide-work', 'rendered-pages', `page-${String(page).padStart(3, '0')}.png`), PNG);
@@ -234,6 +235,7 @@ async function createWorkspace({
   const byKind = (kind) => context.files.filter((file) => file.kind === kind).map(({ path: filePath, sha256 }) => ({ path: filePath, sha256 }));
   const pageHash = sha256Buffer(PNG);
   const renderManifest = {
+    run_id: state.run_id,
     schema_version: 1,
     generated_at: new Date().toISOString(),
     artifact_fingerprint: context.fingerprint,
@@ -337,7 +339,7 @@ async function writePassReview(root, overrides = {}) {
     ...overrides,
   };
   const rawKeys = ['missing_assets','overflow_and_clipping','page_count','minimum_text_size','contrast','informative_image_alt','manifest_integrity'];
-  await writeJson(path.join(root, '.slide-work/machine-qa.json'), {schema_version: 2, artifact_fingerprint: context.fingerprint, status: 'pass', manual_checks: [], checks: Object.fromEntries(rawKeys.map(key => [key, {status: 'pass'}]))});
+  await writeJson(path.join(root, '.slide-work/machine-qa.json'), {schema_version: 2, run_id: render.run_id, render_iteration: render.render_iteration, artifact_fingerprint: context.fingerprint, status: 'pass', manual_checks: [], checks: Object.fromEntries(rawKeys.map(key => [key, {status: 'pass'}]))});
   for (const name of ['audience','content','visual']) await writeJson(path.join(root, `.slide-work/${name}-review.json`), {...review[`${name}_review`], artifact_fingerprint: context.fingerprint, review_attempt: review.review_attempt, render_iteration: review.render_iteration});
   await writeJson(path.join(root, '.slide-work', 'review.json'), review);
   return review;
@@ -731,4 +733,79 @@ test('CLI exits 0 for unrelated work and 1 for invalid options', async () => {
   } finally {
     await cleanup(root);
   }
+});
+
+test('Stop only blocks an active run owned by this conversation, without Docker', async t => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), 'marp-stop-'));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const bash = process.platform === 'win32' ? path.join(process.env.ProgramFiles, 'Git/bin/bash.exe') : '/bin/bash';
+  const scripts = path.dirname(CLI);
+  function check(session_id, expected) {
+    const env = { ...process.env, CLAUDE_CODE_SESSION_ID: session_id };
+    for (const [bin, file, vars] of [[bash, 'stop.sh', env], [bash, 'stop.sh', {...env, PATH: ''}], [process.execPath, 'stop.mjs', env]]) {
+      const result = spawnSync(bin, [path.join(scripts, file)], { cwd, env: vars, encoding: 'utf8' });
+      assert.ifError(result.error);
+      assert.equal(result.status, expected, file + result.stderr);
+    }
+  }
+  check('owner', 0);
+  await execFileAsync(process.execPath, [CLI, 'init'], {
+    cwd, env: { ...process.env, CLAUDE_CODE_SESSION_ID: '', CODEX_THREAD_ID: 'owner' },
+  });
+  check('other', 0);
+  check('owner', 2);
+  for (const status of ['blocked', 'needs_user']) {
+    await transitionRun({ root: cwd, sessionId: 'owner', status, message: 'waiting' });
+    check('owner', 0);
+  }
+  await writeFile(path.join(cwd, '.slide-work/run-state.json'), '{broken');
+  check('other', 0);
+  for (const [bin, file] of [[bash, 'stop.sh'], [process.execPath, 'stop.mjs']]) {
+    const result = spawnSync(bin, [path.join(scripts, file)], {
+      cwd, env: { ...process.env, CLAUDE_CODE_SESSION_ID: 'owner' },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0);
+    assert.match(result.stderr, /unable to verify run state/);
+  }
+  await rm(path.join(cwd, '.slide-work/run-state.json'));
+  await initializeRun({ root: cwd });
+  check('owner', 0);
+});
+
+test('finalize requires all requested formats and current QA and run IDs', async t => {
+  const {root} = await createWorkspace({requestOverrides: {output_formats: ['pdf','pptx']}});
+  t.after(() => cleanup(root));
+  await writePassReview(root);
+  await assert.rejects(finalizeRun({root}), /missing requested format: pptx/);
+  const file = path.join(root, '.slide-work/machine-qa.json');
+  const qa = JSON.parse(await readFile(file, 'utf8'));
+  await writeJson(file, {...qa, render_iteration: qa.render_iteration - 1});
+  await assert.rejects(validateCurrentReview({root}), /different run or iteration/);
+  await initializeRun({root, force: true});
+  await assert.rejects(prepareReview({root}), /different run/);
+});
+
+test('only the owner may mutate a run and completed reviews stay read-only', async t => {
+  const {root} = await createWorkspace();
+  t.after(() => cleanup(root));
+  await writePassReview(root);
+  const owner = {root, sessionId: 'first'};
+  const other = {root, sessionId: 'second'};
+  await resumeRun(owner);
+  await assert.rejects(transitionRun({...other, status: 'active'}), /another session/);
+  await assert.rejects(initializeRun({...other, force: true}), /another session/);
+  await assert.rejects(validateCurrentReview(other), /another session/);
+  await assert.rejects(finalizeRun(other), /another session/);
+  await resumeRun(other);
+  await assert.rejects(finalizeRun(owner), /another session/);
+  const {state} = await finalizeRun(other);
+  assert.deepEqual((await validateCurrentReview(other)).state, state);
+  const stop = path.join(path.dirname(CLI), 'stop.mjs');
+  const result = await execFileAsync(process.execPath, [stop], {
+    cwd: root, env: { ...process.env, CLAUDE_CODE_SESSION_ID: other.sessionId },
+  });
+  assert.equal(result.stdout + result.stderr, '');
+  assert.equal((await gateRun({root})).completed, true);
+  await assert.rejects(resumeRun(owner), /immutable/);
 });

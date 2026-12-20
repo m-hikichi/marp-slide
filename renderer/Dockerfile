@@ -78,4 +78,4 @@ RUN mkdir -p /workspace && chown node:node /workspace
 USER node
 WORKDIR /workspace
 
-ENTRYPOINT ["/usr/bin/dumb-init", "--", "node", "/app/dist/index.js"]
+ENTRYPOINT ["/usr/bin/dumb-init", "--", "node", "/app/dist/cli.js"]

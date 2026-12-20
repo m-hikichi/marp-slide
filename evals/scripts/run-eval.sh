@@ -15,7 +15,7 @@ fi
 
 PLUGIN_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)
 HOST_ROOT=$(pwd -P)
-IMAGE=${MARP_SLIDE_IMAGE:-marp-mcp-server}
+IMAGE=${MARP_SLIDE_IMAGE:-marp-slide-renderer}
 
 # Docker fallback deliberately accepts only paths below the current directory.
 # Run this launcher from a common parent of the plugin snapshots and workspace.

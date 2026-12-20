@@ -40,7 +40,7 @@ for ($Index = 0; $Index -lt $HarnessArgs.Count; $Index++) {
   }
 }
 
-$Image = if ($env:MARP_SLIDE_IMAGE) { $env:MARP_SLIDE_IMAGE } else { 'marp-mcp-server' }
+$Image = if ($env:MARP_SLIDE_IMAGE) { $env:MARP_SLIDE_IMAGE } else { 'marp-slide-renderer' }
 & docker run --rm --network none --entrypoint node `
   -v "${HostRoot}:/workspace" `
   -v "${PluginRoot}:/plugin:ro" `

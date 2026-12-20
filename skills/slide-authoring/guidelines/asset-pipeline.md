@@ -24,17 +24,13 @@
 
 1. CSV/JSONを原本として保存する。
 2. 聞き手に比較させる対象と結論を1文で定義する。
-3. Vega-Lite specを保存し、`marp_render_chart`で静的SVGへレンダーする。
+3. Vega-Lite specを保存し、`<marp-slide-cli> chart`で静的SVGへレンダーする。
 4. 軸、単位、期間、母数、欠損処理、出典を表示する。
 5. 強調系列以外を抑え、結論注釈を図の近くへ置く。
 6. spec、入力データ、SVGのhashをmanifestへ記録する。
 
 ```text
-marp_render_chart({
-  spec: "slides/assets/volume.vl.json",
-  data: "slides/assets/volume.csv",
-  output: "slides/assets/volume.svg"
-})
+<marp-slide-cli> chart slides/assets/volume.vl.json slides/assets/volume.csv slides/assets/volume.svg
 ```
 
 CSSの`width: 54%`やUnicode文字でデータバーを描かない。異なる単位を同じ長さで比較しない。0を省略する軸や対数軸は理由を明示する。
@@ -71,7 +67,7 @@ CSSの`width: 54%`やUnicode文字でデータバーを描かない。異なる�
 
 - CSVは型が自動で決まる。`2026-01` のような値は日付になるので、月の名前で並べたいときは spec の `data.format.parse` でその列を `string` にする。
 - 凡例は日本語の幅を見積もれず重なる。凡例を消し、棒や線に直接ラベルを付けるか、図の上にHTMLの `small.chip`（`ok` / `warn`）で色の意味を書く。色は部品と同じ意味（緑=良い、橙=注意、無印=青）にそろえる。
-- データは spec の `data.url` に書かず、`marp_render_chart` の `data` に渡す。横持ちのCSVは `fold` で縦にする。
+- データは spec の `data.url` に書かず、`<marp-slide-cli> chart` の `data` に渡す。横持ちのCSVは `fold` で縦にする。
 - 日本語の軸ラベルは先頭が切れやすい。`axis.labelLimit` を大きくし、`padding.left` を足す。
 - 図表は掲載する幅（最大 1180px）で作り、`w:` で縮めない（縮めると字が下限を割る）。
 - 計算した値を図に載せるための派生CSVは `slides/assets/` に置き、manifestの `source.path` にする。元データの場所は付録の出典に書く。

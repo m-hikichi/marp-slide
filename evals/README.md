@@ -24,7 +24,7 @@ evals/scripts/run-eval.ps1 validate
 evals/scripts/run-eval.sh validate
 ```
 
-launcherはhost Nodeを優先し、なければ固定済み`marp-mcp-server` Docker imageを使います。Docker fallbackでは、plugin snapshotと評価workspaceを現在ディレクトリ配下に置いてください。
+launcherはhost Nodeを優先し、なければ固定済み`marp-slide-renderer` Docker imageを使います。Docker fallbackでは、plugin snapshotと評価workspaceを現在ディレクトリ配下に置いてください。
 
 ## 1. v0.8 / v1 workspaceを固定する
 
