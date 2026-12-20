@@ -10,7 +10,7 @@ mkdir -p "$W/slides/assets" "$W/.slide-work"
 cp "$D/pattern-gallery.md" "$W/slides/presentation.md"
 cp -R "$D/icons" "$D/diagrams" "$W/slides/assets/"
 cat "$D/neutral.css" "$D/components.css" > "$W/slides/theme.css"
-cp "$ROOT/skills/slide-authoring/templates/request-template.yaml" "$W/.slide-work/request.yaml"
+cp "$ROOT/skills/slide-authoring/workflow-templates/request-template.yaml" "$W/.slide-work/request.yaml"
 cat > "$W/check.mjs" <<'JS'
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';

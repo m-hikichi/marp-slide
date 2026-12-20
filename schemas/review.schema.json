@@ -8,6 +8,7 @@
     "rubric_version",
     "status",
     "reviewed_at",
+    "run_id",
     "artifact_fingerprint",
     "review_attempt",
     "render_iteration",
@@ -36,6 +37,7 @@
       "type": "string",
       "format": "date-time"
     },
+    "run_id": { "type": "string", "pattern": "^[a-f0-9-]{36}$" },
     "artifact_fingerprint": {
       "$ref": "#/$defs/sha256"
     },
@@ -217,6 +219,16 @@
               "type": "null"
             }
           ]
+        },
+        "template_check": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sha256", "status", "evidence"],
+          "properties": {
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "status": { "enum": ["pass", "fail", "blocked"] },
+            "evidence": { "type": "string", "minLength": 1 }
+          }
         },
         "checked_page_count": {
           "type": "integer",

@@ -282,11 +282,12 @@ function score(value = 4) {
   return { score: value, reason: '実用水準' };
 }
 
-async function writePassReview(root, overrides = {}) {
+async function writePassReview(root, overrides = {}, realQa = false) {
   const context = await buildFingerprint({ root });
   const render = JSON.parse(await readFile(path.join(root, '.slide-work', 'render-manifest.json'), 'utf8'));
   const review = {
     rubric_version: 4,
+    run_id: render.run_id,
     status: 'pass',
     reviewed_at: new Date().toISOString(),
     artifact_fingerprint: context.fingerprint,
@@ -339,8 +340,8 @@ async function writePassReview(root, overrides = {}) {
     ...overrides,
   };
   const rawKeys = ['missing_assets','overflow_and_clipping','page_count','minimum_text_size','contrast','informative_image_alt','manifest_integrity'];
-  await writeJson(path.join(root, '.slide-work/machine-qa.json'), {schema_version: 2, run_id: render.run_id, render_iteration: render.render_iteration, artifact_fingerprint: context.fingerprint, status: 'pass', manual_checks: [], checks: Object.fromEntries(rawKeys.map(key => [key, {status: 'pass'}]))});
-  for (const name of ['audience','content','visual']) await writeJson(path.join(root, `.slide-work/${name}-review.json`), {...review[`${name}_review`], artifact_fingerprint: context.fingerprint, review_attempt: review.review_attempt, render_iteration: review.render_iteration});
+  if (!realQa) await writeJson(path.join(root, '.slide-work/machine-qa.json'), {schema_version: 2, run_id: render.run_id, render_iteration: render.render_iteration, artifact_fingerprint: context.fingerprint, status: 'pass', manual_checks: [], checks: Object.fromEntries(rawKeys.map(key => [key, {status: 'pass'}]))});
+  for (const name of ['audience','content','visual']) await writeJson(path.join(root, `.slide-work/${name}-review.json`), {...review[`${name}_review`], run_id: review.run_id, artifact_fingerprint: context.fingerprint, review_attempt: review.review_attempt, render_iteration: review.render_iteration});
   await writeJson(path.join(root, '.slide-work', 'review.json'), review);
   return review;
 }
@@ -808,4 +809,128 @@ test('only the owner may mutate a run and completed reviews stay read-only', asy
   assert.equal(result.stdout + result.stderr, '');
   assert.equal((await gateRun({root})).completed, true);
   await assert.rejects(resumeRun(owner), /immutable/);
+});
+
+test('personal templates support Japanese names, isolated assets and safe switching', async t => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'marp-home-'));
+  t.after(() => cleanup(home));
+  const cwd = path.join(home, 'project');
+  const folder = path.join(home, '.marp-slide/templates/自社 標準');
+  await mkdir(cwd);
+  await mkdir(folder, {recursive: true});
+  const env = {...process.env, HOME: home, USERPROFILE: home};
+  const apply = async (...args) => JSON.parse((await execFileAsync(process.execPath, [CLI, 'apply-template', ...args], {cwd, env})).stdout);
+  const theme = () => readFile(path.join(cwd, 'slides/theme.css'), 'utf8');
+  const selected = ['--template', '自社 標準'];
+  await apply();
+  const original = await theme();
+  await mkdir(path.join(cwd, '.slide-work/.render.lock'));
+  await assert.rejects(apply('--force'), /locked/);
+  await rm(path.join(cwd, '.slide-work/.render.lock'), {recursive: true});
+  assert.match(original, /@theme neutral/);
+  const css = '/* @theme custom */\n:root { --n-main: #006633; }';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>';
+  await writeFile(path.join(folder, 'theme.css'), css);
+  await assert.rejects(apply(...selected), /already exists/);
+  const simple = await apply(...selected, '--force');
+  assert.equal(simple.guide, null);
+  assert.equal(simple.logo, null);
+  assert.equal(await theme(), original + '\n:root { --n-main: #006633; }');
+  await writeFile(path.join(folder, 'logo.svg'), svg);
+  await writeFile(path.join(folder, 'design-guide.md'), '表紙は緑');
+  const result = await apply(...selected);
+  assert.equal(result.guide, '表紙は緑');
+  assert.equal(await readFile(path.join(cwd, result.logo.path), 'utf8'), svg);
+  assert.equal(result.logo.sha256, sha256Buffer(Buffer.from(svg)));
+  const previous = await theme();
+  await assert.rejects(apply('--template', '../other', '--force'), /folder name/);
+  await assert.rejects(apply('--template', 'missing', '--force'), /not found/);
+  await writeFile(path.join(folder, 'logo.svg'), '<svg><script/></svg>');
+  await assert.rejects(apply(...selected, '--force'), /SVG/);
+  await writeFile(path.join(folder, 'theme.css'), '@import "other.css";');
+  await assert.rejects(apply(...selected, '--force'), /standalone/);
+  assert.equal(await theme(), previous);
+  await apply('--force');
+  assert.equal(await theme(), original);
+  await assert.rejects(readFile(path.join(cwd, result.logo.path)), {code: 'ENOENT'});
+  await writeFile(path.join(folder, 'theme.css'), css);
+  await writeFile(path.join(folder, 'logo.svg'), svg);
+  const existing = path.join(cwd, result.logo.path);
+  await writeFile(existing, svg);
+  const reused = await apply(...selected, '--force');
+  assert.equal(reused.logo.managed, false);
+  await apply('--force');
+  assert.equal(await readFile(existing, 'utf8'), svg);
+});
+
+test('combined and independent reviews must belong to the current run', async t => {
+  const {root} = await createWorkspace();
+  t.after(() => cleanup(root));
+  const review = await writePassReview(root);
+  assert.equal((await prepareReview({root})).run_id, review.run_id);
+  for (const file of ['review', 'visual-review', 'content-review', 'audience-review']) {
+    const target = path.join(root, '.slide-work', file + '.json');
+    const original = JSON.parse(await readFile(target, 'utf8'));
+    await writeJson(target, {...original, run_id: '00000000-0000-0000-0000-000000000000'});
+    await assert.rejects(finalizeRun({root}), /different run|independent review is stale/);
+    await writeJson(target, original);
+  }
+});
+
+test('template resume, real HTML and PNG assets, visual evidence and finalization', {skip: !process.env.MARP_DOCKER_TEST}, async t => {
+  const {root} = await createWorkspace();
+  t.after(() => cleanup(root));
+  const work = path.join(root, '.slide-work');
+  const folder = path.join(root, '.marp-slide/templates/Green');
+  await mkdir(folder, {recursive: true});
+  await writeFile(path.join(folder, 'theme.css'), 'section {background: #ddffdd}');
+  await writeFile(path.join(folder, 'design-guide.md'), 'Green background');
+  await writeFile(path.join(folder, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#cc0000"/></svg>');
+  const env = {...process.env, HOME: root, USERPROFILE: root, CLAUDE_CODE_SESSION_ID: 'first'};
+  const apply = async (...args) => JSON.parse((await execFileAsync(process.execPath, [CLI, 'apply-template', '--force', ...args], {cwd:root, env})).stdout);
+  const dockerArgs = (await readFile(path.join(HERE, '../render.args'), 'utf8')).trim().split(/\r?\n/);
+  async function render() {
+    const {stdout} = await execFileAsync('docker', [...dockerArgs, 'marp-slide-renderer', 'render', 'pdf', 'html', 'png'], {cwd:root, env: {...process.env, CLAUDE_CODE_SESSION_ID: env.CLAUDE_CODE_SESSION_ID}});
+    return JSON.parse(stdout);
+  }
+  const manifestFile = path.join(work, 'render-manifest.json');
+  await rm(manifestFile);
+  const source = path.join(root, 'slides/presentation.md');
+  await apply();
+  await writeFile(source, markdown().replace('theme: test-theme', 'theme: neutral'));
+  const first = await render();
+  assert.equal(first.manifest.render_iteration, 1);
+  const record = await apply('--template', 'Green');
+  await rm(folder, {recursive: true});
+  const owner = {root, sessionId: 'second'};
+  env.CLAUDE_CODE_SESSION_ID = owner.sessionId;
+  const resumed = await resumeRun(owner);
+  assert.equal(resumed.template.guide, 'Green background');
+  assert.equal(resumed.template.logo.path, record.logo.path);
+  const assets = path.join(work, 'asset-manifest.json');
+  const list = JSON.parse(await readFile(assets, 'utf8'));
+  list.assets.push({...list.assets[0], id:'A-002', type:'logo', path:record.logo.path, sha256:record.logo.sha256,
+    source:{kind:'user',path:record.logo.path,url:null}, alt:'Logo', generator:null});
+  await writeJson(assets, list);
+  await writeFile(source, markdown(record.logo.path.slice(7)).replace('theme: test-theme','theme: neutral'));
+  first.manifest.improvements = [{iteration:2,description:'Apply green theme and company logo', slides:[1]}];
+  await writeJson(manifestFile, first.manifest);
+  const second = await render();
+  assert.equal(second.machine_qa.status, 'pass');
+  assert.notEqual(second.manifest.page_images[0].sha256, first.manifest.page_images[0].sha256);
+  const probe = "require('/app/node_modules/sharp')('.slide-work/rendered-pages/page-001.png').removeAlpha().raw().toBuffer().then(b=>{if(b.subarray(0,3).toString('hex')!=='ddffdd'||!b.includes(Buffer.from('cc0000','hex')))throw Error('missing theme or logo')})";
+  await execFileAsync('docker', ['run','--rm','--network','none','-v','.:/workspace:ro','--entrypoint','node','marp-slide-renderer','-e',probe], {cwd:root});
+  const prepared = await prepareReview(owner);
+  const recordPath = path.join(work, 'template.json');
+  const savedRecord = await readFile(recordPath, 'utf8');
+  await writeJson(recordPath, {...record, guide: 'Different instructions'});
+  await assert.rejects(prepareReview(owner), /Saved template changed/);
+  await writeFile(recordPath, savedRecord);
+  const review = await writePassReview(root, {}, true);
+  await assert.rejects(finalizeRun(owner), /visual review must verify/);
+  review.visual_review.template_check = {sha256: prepared.template_sha256, status:'pass', evidence:'Page 1: green background and red logo'};
+  review.visual_review.manual_resolutions = second.machine_qa.manual_checks.map(({id}) => ({id, status:'pass', evidence:'Fixture check'}));
+  await writePassReview(root, review, true);
+  assert.equal((await finalizeRun(owner)).state.completed, true);
+  assert.equal((await gateRun(owner)).completed, true);
 });

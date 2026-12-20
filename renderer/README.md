@@ -45,7 +45,9 @@ bash "$PLUGIN_ROOT/scripts/run-cli.sh" render pdf png
 bash "$PLUGIN_ROOT/scripts/run-cli.sh" render png --source .slide-work/composition/options.md --output-dir .slide-work/composition
 ~~~
 
-描画中は出力先の .render.lock ディレクトリで他の描画を拒否します。異常終了でロックが残った場合は、対象フォルダで実行中のコンテナがないことを確認してから空のロックディレクトリを取り除いてください。ファイルの入れ替え中に強制終了した場合は、出力先と同じ階層に残った .marp-backup-* を確認してください。
+描画とテンプレート適用は作業フォルダの `.slide-work/.render.lock` を共用します。比較用の描画も同時実行できません。異常終了でロックが残った場合は、対象フォルダで実行中のコンテナがないことを確認してから空のロックディレクトリを取り除いてください。ファイルの入れ替え中に強制終了した場合は、出力先と同じ階層に残った .marp-backup-* を確認してください。
+
+出力形式を減らした場合、前回の記録とハッシュが一致する不要な PDF・HTML・PPTX は出力先の .retired-* に移します。手動で編集したファイルや記録にないファイルは残します。共有時は最新の render-manifest.json に記載された成果物だけを選んでください。
 
 ## グラフの描画
 

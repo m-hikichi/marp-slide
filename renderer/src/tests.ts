@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -45,9 +45,9 @@ test("browser QA measures placed SVG labels and records unmeasurable contrast", 
     const svgPath = join(root, 'chart.svg'); writeFileSync(svgPath, svg);
     mkdirSync(join(root, '.slide-work'));
     const html = join(root, '.slide-work', 'deck.html');
-    writeFileSync(html, `<style>section{width:1280px;height:720px;color:#111;background:white}h1{font-size:32px;line-height:1.3}p{font-size:22px}footer{font-size:16px}.gradient{background:linear-gradient(white,gray)}.scaled{font-size:40px;transform:scale(.5)}img{width:200px;height:100px;object-fit:contain}</style><section><h1>Result</h1><p>Body at 22px</p><p class="gradient">Inspect contrast</p><p class="scaled">Scaled body</p><footer>Source</footer><img src="chart.svg"></section>`);
+    writeFileSync(html, `<style>section{width:1280px;height:720px;color:#111;background:white}h1{font-size:32px;line-height:1.3}p{font-size:22px}footer{font-size:16px}.gradient{background:linear-gradient(white,gray)}.scaled{font-size:40px;transform:scale(.5)}img{width:200px;height:100px;object-fit:contain}</style><section><h1>Result</h1><p>Body at 22px</p><p class="gradient">Inspect contrast</p><p class="scaled">Scaled body</p><footer>Source</footer><img src="../chart.svg"></section>`);
     const sources = {[pathToFileURL(svgPath).href]: svg};
-    const live = await inspectRenderedHtml(html, readabilityPolicy('delivery_mode: live\naccessibility_target: standard'), sources, root);
+    const live = await inspectRenderedHtml(html, readabilityPolicy('delivery_mode: live\naccessibility_target: standard'), sources);
     assert.ok(live.text_sizes.some(v => v.role === 'body' && v.font_size_px === 22));
     assert.ok(live.text_sizes.some(v => v.role === 'label' && Math.abs(v.font_size_px - 15) < 0.1));
     assert.ok(!live.text_sizes.some(v => v.role === 'note'));
@@ -55,11 +55,12 @@ test("browser QA measures placed SVG labels and records unmeasurable contrast", 
     assert.ok(live.text_sizes.some(v => v.text === 'Scaled body' && v.font_size_px === 20));
     assert.ok(live.manual_checks.some(v => v.kind === 'contrast' && v.selector.includes('gradient')));
     assert.ok(live.manual_checks.some(v => v.kind === 'contrast' && v.selector === 'img[1]'));
-    const read = await inspectRenderedHtml(html, readabilityPolicy('delivery_mode: read-ahead\naccessibility_target: standard'), sources, root);
+    const read = await inspectRenderedHtml(html, readabilityPolicy('delivery_mode: read-ahead\naccessibility_target: standard'), sources);
     assert.ok(!read.text_sizes.some(v => v.role === 'body'));
     assert.ok(read.text_sizes.some(v => v.role === 'label'));
     // Modes use the same measured logical sizes with different acceptance limits.
     assert.equal(read.minimum_text_size_px, live.minimum_text_size_px);
+    rmSync(svgPath);
     await assert.rejects(() => inspectRenderedHtml(html, readabilityPolicy('delivery_mode: live\naccessibility_target: standard'), sources), /image failed to load/);
   } finally { rmSync(root, {recursive: true, force: true}); }
 });
@@ -426,7 +427,14 @@ test("CLI publishes a deck, isolates alternatives and preserves good files on fa
     assert.equal(result.status, expected, result.stderr);
     return expected ? result.stderr : JSON.parse(result.stdout);
   }
-  const first = run([]);
+  writeFileSync(join(slides, "logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="70" height="30"><rect width="70" height="30"/></svg>');
+  writeFileSync(join(slides, "presentation.md"), deck + "\n![Company logo](logo.svg)\n");
+  const first = run(["pdf", "html", "png"]);
+  assert.match(readFileSync(join(work, "presentation.html"), "utf8"), /<base href="\.\.\/slides\/">/);
+  writeFileSync(join(slides, "presentation.md"), deck);
+  write("run-state.json", '{"run_id":"first","status":"complete","completed":true}');
+  assert.match(run([], 1), /completed run/);
+  write("run-state.json", '{"run_id":"first"}');
   assert.equal(first.manifest.render_iteration, 1);
   assert.equal(first.machine_qa.run_id, "first");
   assert.equal(first.machine_qa.render_iteration, 1);
@@ -459,7 +467,14 @@ test("CLI publishes a deck, isolates alternatives and preserves good files on fa
   for (const [name, bytes] of saved) assert.deepEqual(readFileSync(join(work, name)), bytes);
   writeFileSync(join(slides, "presentation.md"), deck);
   write("run-state.json", '{"run_id":"second"}');
+  write("presentation.pptx", "user file");
   const next = run(["png"]);
+  const archive = readdirSync(work).find(name => name.startsWith(".retired-"));
+  assert.ok(archive);
+  assert.deepEqual(readFileSync(join(work, archive, "presentation.pdf")), saved[0][1]);
+  assert.equal(existsSync(join(work, "presentation.pdf")), false);
+  assert.equal(existsSync(join(work, "presentation.html")), false);
+  assert.equal(readFileSync(join(work, "presentation.pptx"), "utf8"), "user file");
   assert.equal(next.manifest.render_iteration, 1);
   assert.deepEqual(next.manifest.improvements, []);
   assert.equal(next.manifest.run_id, "second");

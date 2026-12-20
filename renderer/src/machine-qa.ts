@@ -273,7 +273,7 @@ function validateManifest(
   return errors;
 }
 
-export async function inspectRenderedHtml(htmlPath: string, policy: ReadabilityPolicy, svgSources: Record<string, string> = {}, sourceDirectory = dirname(htmlPath)): Promise<DomMeasurements> {
+export async function inspectRenderedHtml(htmlPath: string, policy: ReadabilityPolicy, svgSources: Record<string, string> = {}): Promise<DomMeasurements> {
   for (const source of Object.values(svgSources)) assertSafeStaticSvg(source);
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROME_PATH || "/usr/bin/chromium",
@@ -290,16 +290,11 @@ export async function inspectRenderedHtml(htmlPath: string, policy: ReadabilityP
     const page = await browser.newPage();
     await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
     await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load", timeout: 30_000 });
-    // Marp preserves Markdown-relative asset URLs even when QA HTML is written
-    // under .slide-work. Resolve them against the source, as the PNG renderer does.
-    await page.evaluate(async (baseUrl) => {
-      const base = document.createElement("base"); base.href = baseUrl;
-      document.head.prepend(base);
+    await page.evaluate(async () => {
       await Promise.all(Array.from(document.images).map(async image => {
-        image.src = new URL(image.getAttribute("src") || "", baseUrl).href;
         try { await image.decode(); } catch { throw new Error(`QA image failed to load: ${image.getAttribute("src")}`); }
       }));
-    }, pathToFileURL(resolve(sourceDirectory) + "/").href);
+    });
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
@@ -582,7 +577,7 @@ export async function writeMachineQa(options: {
   let dom: DomMeasurements | null = null;
   let domError: string | undefined;
   try {
-    dom = await inspectRenderedHtml(options.htmlPath, policy, svgSources, dirname(options.sourcePath));
+    dom = await inspectRenderedHtml(options.htmlPath, policy, svgSources);
   } catch (error) {
     domError = error instanceof Error ? error.message : String(error);
   }
@@ -680,8 +675,4 @@ export async function writeMachineQa(options: {
     rmSync(temporary, { force: true });
   }
   return report;
-}
-
-export function machineQaSummaryPath(workspace: string, outputPath: string): string {
-  return toWorkspaceRelative(workspace, outputPath);
 }

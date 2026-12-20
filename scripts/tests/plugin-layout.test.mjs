@@ -18,7 +18,7 @@ test('plugin instructions resolve resource paths from any working directory', as
   assert.match(command, /\.\.\/slide-authoring\/SKILL\.md/);
   const author = await readFile(path.join(root, 'skills/slide-authoring/SKILL.md'), 'utf8');
   assert.match(author, /\$CLAUDE_PLUGIN_ROOT\/skills\/slide-review\/SKILL\.md/);
-  assert.doesNotMatch(author, /`(?:templates|guidelines|design)\//);
+  assert.doesNotMatch(author, /`(?:workflow-templates|templates|guidelines|design)\//);
   let checked = 0;
   for (const file of (await walk(root)).filter(file => file.endsWith('.md'))) {
     const content = await readFile(file, 'utf8');

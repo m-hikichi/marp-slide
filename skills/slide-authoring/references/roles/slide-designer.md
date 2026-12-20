@@ -17,8 +17,9 @@
 
 ## 手順
 
-1. **テーマを用意する。** `slides/theme.css` を次の連結で作る。`/* @theme 名前 */` は先頭に1つだけ。
-   - $CLAUDE_PLUGIN_ROOT/skills/slide-authoring/design/neutral.css と同ディレクトリの components.css を順に連結する。テーマ名は neutral。指定色は neutral.css の変数に設定する。ロゴはユーザー提供時のみ lead-logo に配置し、asset-manifest.json に登録する。
+1. **適用済みのテーマを使う。** 進行役が作成した `slides/theme.css` を読み、比較3案と本番の frontmatter は `theme: neutral` とする。標準 CSS で上書きしない。指定の配色・図解・ヘッダー・フッター・表紙は guide とテーマに合わせる。利用者の追加指定は作業用 CSS だけに反映し、読みやすさと品質基準を守る。
+   - logo があれば返された path の画像を表紙の lead-logo に配置する。画像参照は原稿からの相対パスを使い、`asset-manifest.json` に type: logo、source.kind: user、コピー先の path、sha256、使用ページ、代替テキストを登録する。変更前の未使用ロゴは登録から外す。
+   - 素材登録は `$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/workflow-templates/asset-manifest-template.json` の記入例に従い、使用する素材だけを登録する。サンプルのパス・ハッシュ値は転記しない。
 2. **アイコンを用意する。** 使うものだけ `$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/design/icons/` から `slides/assets/icons/` へコピーし、`asset-manifest.json` に `type: icon`・`source.kind: user`（`path` はコピー先のファイル）・`decorative: true`・`alt: ""` で登録し、使うページを `pages` に全部入れる。
 3. **原稿を書く。** `slides/presentation.md` に、ページ計画の `layout` のパターンで1ページずつ組む。frontmatterに `lang` `title` `description` `author` と、発表形態の `class:` を書く。各ページのノート（HTMLコメント）に話す補足を書く。
 4. **絵と図表を作る。** `picture` のページは、`svg-diagrams.md` に従ってSVGを手で書き、`slides/assets/diagrams/` に置いて `asset-manifest.json` に登録する。物は図形で描き、字だけの箱を並べない。数の推移（`chart`）は元データからVega-Liteで作る。

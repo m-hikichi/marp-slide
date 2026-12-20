@@ -51,8 +51,14 @@ if (-not $dockerCommand) {
 }
 
 $workspaceMode = if ($CliArguments.Count -gt 0 -and $CliArguments[0] -eq 'gate') { 'ro' } else { 'rw' }
-$dockerArguments = @(
-  'run', '--rm',
+$templateArgs = @()
+if ($CliArguments[0] -eq 'apply-template') {
+  $library = Join-Path $HOME '.marp-slide/templates'
+  if (Test-Path -LiteralPath $library -PathType Container) {
+    $templateArgs = @('-e', 'HOME=/templates-home', '-v', "$($library):/templates-home/.marp-slide/templates:ro")
+  }
+}
+$dockerArguments = @('run', '--rm') + $templateArgs + @(
   '--read-only',
   '--network', 'none',
   '--cap-drop', 'ALL',

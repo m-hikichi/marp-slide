@@ -10,7 +10,7 @@
 4. `.slide-work/asset-manifest.json`
 5. `.slide-work/render-manifest.json`
 6. `slides/presentation.md` と参照された根拠資料
-7. main agentから渡された現行 `artifact_fingerprint` と `review_attempt`
+7. main agentから渡された現行 `run_id`、`artifact_fingerprint`、`review_attempt`、`render_iteration`
 
 `$CLAUDE_PLUGIN_ROOT/schemas/request.schema.json` の必須項目が欠けるか、空欄のままで正当な評価ができない場合は `needs_user` にする。推測してfailにしない。
 
@@ -69,6 +69,7 @@ critical/majorがある、hard gateがfail、またはscoreが3以下なら`fail
   "reviewer": "content-reviewer",
   "status": "pass | fail | needs_user | blocked",
   "reviewed_at": "RFC3339",
+  "run_id": "<current run_id>",
   "artifact_fingerprint": "<current fingerprint>",
   "review_attempt": 1,
   "render_iteration": 2,

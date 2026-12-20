@@ -5,7 +5,9 @@
     {
       "id": "A-001",
       "path": "slides/assets/example.svg",
-      "pages": [1],
+      "pages": [
+        1
+      ],
       "type": "illustration",
       "source": {
         "kind": "user",
@@ -14,6 +16,25 @@
       },
       "license": null,
       "alt": "",
+      "decorative": false,
+      "crop": null,
+      "generator": null,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "id": "A-002",
+      "path": "slides/assets/logo-example.svg",
+      "pages": [
+        1
+      ],
+      "type": "logo",
+      "source": {
+        "kind": "user",
+        "path": "slides/assets/logo-example.svg",
+        "url": null
+      },
+      "license": null,
+      "alt": "会社ロゴ",
       "decorative": false,
       "crop": null,
       "generator": null,

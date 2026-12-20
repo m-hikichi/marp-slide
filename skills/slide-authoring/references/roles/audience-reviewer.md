@@ -5,7 +5,7 @@
 ## 渡してよい入力
 
 - audience、audience_knowledge、delivery_mode、language、presentation_context
-- 現行fingerprint、review_attempt、render_iteration、番号付き全ページPNGのパス
+- 現行run_id、fingerprint、review_attempt、render_iteration、番号付き全ページPNGのパス
 
 goal、deck thesis、plan、storyboard、notes、期待解答、他のレビューは渡さない。これらを既に読んだコンテキストは初見として使わない。画像を開けない場合はblockedとし、読んだふりをしない。
 
@@ -19,7 +19,7 @@ goal、deck thesis、plan、storyboard、notes、期待解答、他のレビュ�
 
 ## 出力
 
-`schemas/review.schema.json`の`audience_review`と同じ構造に、`artifact_fingerprint`、`review_attempt`、`render_iteration`を加えた独立ファイルを保存する。statusは全画像を読めた場合pass（読解実施の意味）、アクセス不能はblocked。意味の一致はcontent reviewerが`audience_comprehension`で判定する。
+`schemas/review.schema.json`の`audience_review`と同じ構造に、`run_id`、`artifact_fingerprint`、`review_attempt`、`render_iteration`を加えた独立ファイルを保存する。statusは全画像を読めた場合pass（読解実施の意味）、アクセス不能はblocked。意味の一致はcontent reviewerが`audience_comprehension`で判定する。
 
 各ページ: `{slide, takeaway, evidence_seen, unclear, first_impression}`。不明点がなければ`unclear`は空配列。`first_impression`は`clear | unclear | not_applicable`で、read-aheadのみnot_applicableを許す。全体: `deck_takeaway`, `next_step`, `method: "fresh-context-image-review"`, `page_images`, `observations`。
 

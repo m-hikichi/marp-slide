@@ -103,6 +103,10 @@ test('init, blind packaging, and acceptance are reproducible', async () => {
   assert.ok(Array.isArray(metadata.assertions));
   assert.ok(metadata.assertions.length > 0);
 
+  const manifestPath = join(iterationDir, 'run-manifest.json');
+  await writeJson(manifestPath, {...manifest, evals_sha256: 'changed'});
+  run(['blind', '--workspace', workspace], 1);
+  await writeJson(manifestPath, manifest);
   run(['blind', '--workspace', workspace, '--seed', 'fixed-test-seed']);
   assert.equal((await json(join(iterationDir, 'blind-review', 'index.json'))).evals.length, 5);
   assert.ok(await readFile(join(workspace, '_private', 'blind-map.iteration-1.json')));
@@ -130,6 +134,9 @@ test('init, blind packaging, and acceptance are reproducible', async () => {
     }
     await writeJson(reviewPath, review);
   }
+  await writeJson(manifestPath, {...manifest, evals_sha256: 'changed'});
+  run(['acceptance', '--workspace', workspace], 1);
+  await writeJson(manifestPath, manifest);
   const accepted = run(['acceptance', '--workspace', workspace]);
   assert.equal(JSON.parse(accepted.stdout).pass, true);
   assert.equal((await json(join(iterationDir, 'acceptance-report.json'))).candidate_preferences, 5);

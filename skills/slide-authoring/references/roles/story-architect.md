@@ -4,7 +4,7 @@
 
 ## 入力
 
-- 進行役から渡された依頼文、元資料の場所、`.slide-work/request.yaml`（無ければ `$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/templates/request-template.yaml` から自分で作る。`slide_count_mode` は `exact`（枚数の指定あり）/ `target`（目安あり）/ `flexible`。発表形態は、会場で映して話すなら `live`、配って読んでもらう・読み返される・打ち合わせで画面に映して細部まで確かめるなら `read-ahead`、わからなければ `read-ahead`。作成者がわからなければ組織名、それも無ければ `未確認`）
+- 進行役から渡された依頼文、元資料の場所、`.slide-work/request.yaml`（無ければ `$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/workflow-templates/request-template.yaml` から自分で作る。`slide_count_mode` は `exact`（枚数の指定あり）/ `target`（目安あり）/ `flexible`。発表形態は、会場で映して話すなら `live`、配って読んでもらう・読み返される・打ち合わせで画面に映して細部まで確かめるなら `read-ahead`、わからなければ `read-ahead`。作成者がわからなければ組織名、それも無ければ `未確認`）
 - 再作業のときは、レビューの指摘（`issues`）
 
 ## 読むもの
@@ -28,8 +28,8 @@
 6. **削る。** カードに入らない説明は、言うことを減らす・ページを分ける・付録へ送る、のどれかにする。本編で箇条書きだけのページが残っていたら、関係を見つけてパターンへ置き換える。
 7. **タイトル列だけを読む。** 順に読んで話が通じ、重複と飛躍がないことを確かめ、`ghost_deck_status` を `pass` にする。
 8. **書き出す。**
-   - `.slide-work/storyboard.md`（雛形: `$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/templates/storyboard-template.md`）
-   - `.slide-work/deck-plan.json`（雛形: `$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/templates/deck-plan-template.json`、形式: `$CLAUDE_PLUGIN_ROOT/schemas/deck-plan.schema.json`）。`visual_brief` には「何を見せ、何を読み取らせるか」を書く。`integrated_approval` は進行役が埋めるので雛形のままにする（進行役が埋めるまで形式検査は通らない）。表紙の `layout` は `lead`。`role` は `cover` / `summary` / `content` / `closing` / `appendix`、`visual_kind` は表紙が `hero-typography`、図表のページが `chart` / `diagram` / `screenshot`、部品で組むページが `components`。ほかの項目は短く埋め、`terminology` の要素は `{"term": "…", "explanation": "…"}`。`alt` にはそのページの形が何を示すかを1文で書き、`speaker_notes` には `storyboard.md` の「話す補足」と同じ文を入れる。`request.yaml` の `target_slide_count` は決めたページ数に直す。
+   - `.slide-work/storyboard.md`（雛形: `$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/workflow-templates/storyboard-template.md`）
+   - `.slide-work/deck-plan.json`（雛形: `$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/workflow-templates/deck-plan-template.json`、形式: `$CLAUDE_PLUGIN_ROOT/schemas/deck-plan.schema.json`）。`visual_brief` には「何を見せ、何を読み取らせるか」を書く。`integrated_approval` は進行役が埋めるので雛形のままにする（進行役が埋めるまで形式検査は通らない）。表紙の `layout` は `lead`。`role` は `cover` / `summary` / `content` / `closing` / `appendix`、`visual_kind` は表紙が `hero-typography`、図表のページが `chart` / `diagram` / `screenshot`、部品で組むページが `components`。ほかの項目は短く埋め、`terminology` の要素は `{"term": "…", "explanation": "…"}`。`alt` にはそのページの形が何を示すかを1文で書き、`speaker_notes` には `storyboard.md` の「話す補足」と同じ文を入れる。`request.yaml` の `target_slide_count` は決めたページ数に直す。
 
 ## してはいけないこと
 

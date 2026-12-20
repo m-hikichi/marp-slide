@@ -5,12 +5,14 @@ import {
   mkdir,
   readFile,
   readdir,
+  rmdir,
   realpath,
   rename,
   stat,
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 export const RUBRIC_VERSION = 4;
@@ -1034,6 +1036,17 @@ export async function validateRenderManifest(context, { requireFinal = false } =
   const declaredAssetPaths = new Set(context.assetManifest.assets.map((asset) => asset.path));
   try {
     const sourceAssets = await discoverLocalAssets(root, context.source, context.theme, []);
+    const template = await templateRecord(root, current);
+    if (template?.logo) {
+      const logo = template.logo;
+      if (!sourceAssets.some(asset => asset.path === logo.path) ||
+          !context.assetManifest.assets.some(asset => asset.type === 'logo' && asset.path === logo.path && asset.sha256 === logo.sha256)) {
+        errors.push('template logo must be used in the deck and registered with its current hash');
+      }
+    }
+    for (const hash of template?.retired ?? []) {
+      if (files.some(file => file.path === 'slides/assets/logo-' + hash + '.svg')) errors.push('remove references to the previous template logo');
+    }
     for (const asset of sourceAssets) {
       if (!declaredAssetPaths.has(asset.path)) errors.push(`deck-referenced asset is missing from asset manifest: ${asset.path}`);
     }
@@ -1177,6 +1190,7 @@ export async function validateReview(context, render, { requirePass = false } = 
   const review = await loadJson(reviewFile, 'review');
   await assertSchema(review, 'review', 'review');
   const errors = [];
+  if (review.run_id !== render.manifest.run_id) errors.push('review belongs to a different run');
   if (review.artifact_fingerprint !== fingerprint) errors.push('review artifact_fingerprint is stale');
   if (review.render_iteration !== render.manifest.render_iteration) errors.push('review render_iteration does not match render manifest');
 
@@ -1191,13 +1205,21 @@ export async function validateReview(context, render, { requirePass = false } = 
     if (!snapshotsEqual(review.audience_review.page_images, expectedPages)) errors.push('audience review must cover all current page images');
     if (review.audience_review.observations.length !== expectedPages.length || review.audience_review.observations.some((o, i) => o.slide !== i + 1)) errors.push('audience observations must cover every slide in order');
     if (request.delivery_mode !== 'read-ahead' && review.audience_review.observations.some(o => o.first_impression === 'not_applicable')) errors.push('live/hybrid audience review requires first impressions');
+    const run = await readState(root, paths.state);
+    const template = await templateRecord(root, run);
+    const check = review.visual_review.template_check;
+    if (template?.template) {
+      if (check?.sha256 !== run.state.template_sha256 || check.status !== 'pass' || !check.evidence.trim()) {
+        errors.push('visual review must verify the current template with evidence');
+      }
+    } else if (check) errors.push('unexpected template check without a custom template');
     // Bind combined judgments to independent artifacts, not an invented summary.
     for (const name of ['audience', 'content', 'visual']) {
       try {
         const independentPath = path.posix.join(path.posix.dirname(paths.review), `${name}-review.json`);
         const file = await resolveWorkspacePath(root, independentPath, { mustExist: true, kind: 'file', label: `${name} review` });
         const independent = await loadJson(file, `${name} review`);
-        if (independent.artifact_fingerprint !== fingerprint || independent.review_attempt !== review.review_attempt || independent.render_iteration !== review.render_iteration) errors.push(`${name} independent review is stale`);
+        if (independent.run_id !== review.run_id || independent.artifact_fingerprint !== fingerprint || independent.review_attempt !== review.review_attempt || independent.render_iteration !== review.render_iteration) errors.push(`${name} independent review is stale`);
         for (const key of Object.keys(review[`${name}_review`])) {
           if (!snapshotsEqual(independent[key], review[`${name}_review`][key])) errors.push(`${name} independent review differs at ${key}`);
         }
@@ -1268,10 +1290,134 @@ export async function readState(root, statePath, { optional = false } = {}) {
 }
 
 async function writeJsonAtomic(file, value) {
+  await writeAtomic(file, JSON.stringify(value, null, 2) + '\n');
+}
+
+async function writeAtomic(file, content) {
   await mkdir(path.dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' });
+  await writeFile(temporary, content, { flag: 'wx' });
   await rename(temporary, file);
+}
+
+async function templateRecord(root, run) {
+  if (!run?.state.template_sha256) return null;
+  const file = await resolveWorkspacePath(root, '.slide-work/template.json', { mustExist: true, kind: 'file' });
+  const text = await readFile(file, 'utf8');
+  if (sha256Buffer(text) !== run.state.template_sha256) throw new LifecycleError('Saved template changed; apply it again');
+  const record = JSON.parse(text);
+  if (record.run_id !== run.state.run_id) throw new LifecycleError('Saved template belongs to another run');
+  return record;
+}
+
+async function archiveLogos(root, record, used) {
+  const pending = [];
+  for (const hash of record?.retired ?? []) {
+    if (!/^[a-f0-9]{64}$/.test(hash)) throw new LifecycleError('Invalid retired logo hash');
+    const name = 'logo-' + hash + '.svg';
+    const relative = 'slides/assets/' + name;
+    const file = await resolveWorkspacePath(root, relative);
+    if (!existsSync(file)) continue;
+    if (!(await lstat(file)).isFile() || await sha256File(file) !== hash) continue;
+    if (used.includes(name)) {
+      pending.push(hash);
+      continue;
+    }
+    const target = await resolveWorkspacePath(root, '.slide-work/retired/' + randomUUID() + '-' + name);
+    await mkdir(path.dirname(target), { recursive: true });
+    await rename(file, target);
+  }
+  return pending;
+}
+
+async function withRenderLock(root, operation) {
+  const lock = await resolveWorkspacePath(root, '.slide-work/.render.lock');
+  await mkdir(path.dirname(lock), { recursive: true });
+  try {
+    await mkdir(lock);
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new LifecycleError('Render already locked');
+    throw error;
+  }
+  try {
+    return await operation();
+  } finally {
+    await rmdir(lock);
+  }
+}
+
+export async function applyTemplate(options = {}) {
+  const root = await resolveRoot(options.root);
+  return withRenderLock(root, () => applyTemplateLocked(root, options));
+}
+
+async function applyTemplateLocked(root, options) {
+  const run = await readState(root, DEFAULTS.state, { optional: true });
+  if (run) {
+    assertOwner(run.state, options.sessionId);
+    if (run.state.completed) throw new LifecycleError('a complete run is immutable');
+  }
+
+  const name = options.template;
+  const design = path.resolve(HERE, '../../skills/slide-authoring/design');
+  const parts = await Promise.all(['neutral.css', 'components.css'].map(file => readFile(path.join(design, file), 'utf8')));
+  let guide = null;
+  let logo = null;
+  let svg;
+  if (name !== undefined) {
+    if (!/^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_. -]*$/u.test(name) || /[. ]$/.test(name)) {
+      throw new LifecycleError('Template must be a folder name, not a path');
+    }
+    const library = path.join(homedir(), '.marp-slide', 'templates');
+    if (!existsSync(path.join(library, name))) throw new LifecycleError('Template not found: ' + name);
+    const folder = await resolveWorkspacePath(await realpath(library), name, { mustExist: true, kind: 'directory' });
+    async function load(file, optional = false) {
+      if (optional && !existsSync(path.join(folder, file))) return null;
+      return readFile(await resolveWorkspacePath(folder, file, { mustExist: true, kind: 'file', label: 'template file' }), 'utf8');
+    }
+    const css = (await load('theme.css')).replace(/\/\*\s*@theme\s+[^*]+\*\//gi, '').trim();
+    if (!css || /@import\b|url\s*\(|@theme\b/i.test(css)) throw new LifecycleError('Provide nonempty standalone theme.css without imports or URLs');
+    parts.push(css);
+    guide = await load('design-guide.md', true);
+    svg = await load('logo.svg', true);
+    if (svg !== null) {
+      if (!/<svg\b/i.test(svg) || /\bon\w+\s*=/i.test(svg) || svgReferences(svg).some(ref => !ref.startsWith('#'))) {
+        throw new LifecycleError('logo.svg must be a self-contained static SVG');
+      }
+      const sha256 = sha256Buffer(Buffer.from(svg));
+      logo = { path: 'slides/assets/logo-' + sha256 + '.svg', sha256 };
+    }
+  }
+  const target = await resolveWorkspacePath(root, DEFAULTS.theme);
+  const content = parts.join('\n');
+  if (existsSync(target) && !options.force && await readFile(target, 'utf8') !== content) {
+    throw new LifecycleError('slides/theme.css already exists; use --force to replace it');
+  }
+  const recordFile = await resolveWorkspacePath(root, '.slide-work/template.json');
+  const previous = run?.state.template_sha256 ? await templateRecord(root, run)
+    : existsSync(recordFile) ? await loadJson(recordFile, 'template') : null;
+  const retired = new Set(previous?.run_id === (run?.state.run_id ?? null) ? previous.retired : []);
+  if (previous?.logo?.managed) retired.add(previous.logo.sha256);
+  if (logo) {
+    const file = await resolveWorkspacePath(root, logo.path);
+    logo.managed = retired.has(logo.sha256) || !existsSync(file);
+    retired.delete(logo.sha256);
+    if (!existsSync(file)) await writeAtomic(file, svg);
+    else if (await sha256File(file) !== logo.sha256) throw new LifecycleError('Logo file has been modified: ' + logo.path);
+  }
+  const record = { run_id: run?.state.run_id ?? null, template: name ?? null, theme: 'neutral', path: DEFAULTS.theme, logo, guide, retired: [...retired] };
+  await writeAtomic(target, content);
+  if (retired.size) {
+    const source = await resolveWorkspacePath(root, DEFAULTS.source);
+    const markdown = existsSync(source) ? await readFile(source, 'utf8') : '';
+    record.retired = await archiveLogos(root, record, markdown + content);
+  }
+  await writeJsonAtomic(recordFile, record);
+  if (run) {
+    const state = { ...run.state, template_sha256: await sha256File(recordFile), updated_at: new Date().toISOString() };
+    await writeJsonAtomic(run.file, state);
+  }
+  return record;
 }
 
 export async function initializeRun(options = {}) {
@@ -1321,10 +1467,11 @@ export async function resumeRun(options = {}) {
   const root = await resolveRoot(options.root);
   const current = await readState(root, commandPaths(options).state);
   if (current.state.completed) throw new LifecycleError('a complete run is immutable');
+  const template = await templateRecord(root, current);
   const state = { ...current.state, session_id: options.sessionId, updated_at: new Date().toISOString() };
   await assertSchema(state, 'run-state', 'run state');
   await writeJsonAtomic(current.file, state);
-  return { state };
+  return { state, template };
 }
 
 export async function transitionRun(options = {}) {
@@ -1363,12 +1510,16 @@ export async function prepareReview(options = {}) {
     try {
       const previous = await loadJson(reviewCandidate, 'review');
       await assertSchema(previous, 'review', 'review');
-      previousAttempt = previous.review_attempt;
+      if (previous.run_id === render.manifest.run_id) previousAttempt = previous.review_attempt;
     } catch {
       previousAttempt = 0;
     }
   }
+  const run = await readState(context.root, context.paths.state);
+  const template = await templateRecord(context.root, run);
   return {
+    run_id: run.state.run_id,
+    template_sha256: template?.template ? run.state.template_sha256 : null,
     rubric_version: RUBRIC_VERSION,
     artifact_fingerprint: context.fingerprint,
     review_attempt: previousAttempt + 1,
@@ -1414,6 +1565,11 @@ export async function validateCurrentReview(options = {}, { syncState = true, re
 }
 
 export async function finalizeRun(options = {}) {
+  const root = await resolveRoot(options.root);
+  return withRenderLock(root, () => finalizeLocked(options));
+}
+
+async function finalizeLocked(options) {
   const lint = await lintDeck(options);
   if (!lint.ok) throw new LifecycleError('deck lint failed before finalization', { details: lint.failures });
   const validated = await validateCurrentReview(options, { syncState: false, requirePass: true, requireFinalRender: true });
@@ -1424,6 +1580,8 @@ export async function finalizeRun(options = {}) {
     await gateRun(options);
     return { state: current.state, fingerprint: validated.context.fingerprint, slide_count: validated.render.manifest.slide_count };
   }
+  const template = await templateRecord(validated.context.root, current);
+  await archiveLogos(validated.context.root, template, validated.context.files.map(file => file.path).join('\n'));
   const now = new Date().toISOString();
   const state = {
     ...current.state,

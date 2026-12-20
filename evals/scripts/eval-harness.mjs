@@ -649,11 +649,16 @@ function reviewTemplate(item, policy) {
   };
 }
 
+async function checkEvalDefinitions(manifest) {
+  if (manifest.evals_sha256 !== await sha256File(EVALS_PATH)) throw new HarnessError('Evaluation tasks changed since init');
+}
+
 async function createBlindPackage(options) {
   const workspace = resolve(requiredOption(options, 'workspace'));
   const iteration = iterationNumber(options);
   const iterationDir = join(workspace, `iteration-${iteration}`);
   const runManifest = await readJson(join(iterationDir, 'run-manifest.json'));
+  await checkEvalDefinitions(runManifest);
   const policy = await readJson(POLICY_PATH);
   const evalDefinitions = await loadAndValidateEvals();
   const blindDir = join(iterationDir, 'blind-review');
@@ -752,6 +757,7 @@ async function evaluateAcceptance(options) {
   const iterationDir = join(workspace, `iteration-${iteration}`);
   const policy = await readJson(POLICY_PATH);
   const runManifest = await readJson(join(iterationDir, 'run-manifest.json'));
+  await checkEvalDefinitions(runManifest);
   const mapping = await readJson(join(workspace, '_private', `blind-map.iteration-${iteration}.json`));
   const issues = [];
   if (runManifest.policy_sha256 !== await sha256File(POLICY_PATH)) issues.push('Acceptance policy changed since init');

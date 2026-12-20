@@ -2,6 +2,7 @@
 
 import {
   LifecycleError,
+  applyTemplate,
   fileFingerprint,
   finalizeRun,
   gateRun,
@@ -13,11 +14,12 @@ import {
   validateCurrentReview,
 } from './lib/core.mjs';
 
-const COMMANDS = new Set(['resume', 'init', 'set-status', 'lint', 'fingerprint', 'prepare-review', 'validate-review', 'finalize', 'gate']);
+const COMMANDS = new Set(['apply-template', 'resume', 'init', 'set-status', 'lint', 'fingerprint', 'prepare-review', 'validate-review', 'finalize', 'gate']);
 const VALUE_OPTIONS = new Set([
   'root',
   'source',
   'theme',
+  'template',
   'request',
   'asset-manifest',
   'render-manifest',
@@ -63,6 +65,7 @@ function usage() {
 
 Usage:
   node scripts/marp-slide.mjs init [--status active|needs_user|blocked] [--force]
+  node scripts/marp-slide.mjs apply-template [--template NAME] [--force]
   node scripts/marp-slide.mjs resume   (transfer ownership to this session)
   node scripts/marp-slide.mjs set-status --status active|needs_user|blocked [--message TEXT]
   node scripts/marp-slide.mjs lint [--target N] [--slide-count-mode exact|target|flexible]
@@ -100,6 +103,11 @@ async function main() {
   }
 
   options.sessionId = process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID;
+  if (command === 'apply-template') {
+    print({ ok: true, command, ...(await applyTemplate(options)) });
+    return;
+  }
+  if (options.template !== undefined) throw new LifecycleError('--template requires apply-template');
   if (command === 'resume') {
     print({ ok: true, command, ...(await resumeRun(options)) });
     return;

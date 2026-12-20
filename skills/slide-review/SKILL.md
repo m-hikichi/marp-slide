@@ -10,7 +10,7 @@ effort: xhigh
 
 # Slide review
 
-統合記録の雛形は`$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/templates/review-template.json`を使う。placeholderを実際の観測で置き換え、判定はschemaと検証結果に従う。
+統合記録の雛形は`$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/workflow-templates/review-template.json`を使う。placeholderを実際の観測で置き換え、判定はschemaと検証結果に従う。
 
 品質基準は`$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/guidelines/quality-assurance.md`、形式契約は`$CLAUDE_PLUGIN_ROOT/schemas/review.schema.json`、担当別指示は`$CLAUDE_PLUGIN_ROOT/skills/slide-authoring/references/roles/`を正本とする。
 
@@ -20,13 +20,13 @@ CLIはPowerShellで `& "$env:CLAUDE_PLUGIN_ROOT/scripts/run-cli.ps1"`、POSIXで
 
 ### 初見・内容・視覚の独立レビュー
 
-最初に`audience-reviewer`を新規コンテキストで起動する。渡すのは読者属性・delivery mode・閲覧条件・全ページPNG・fingerprint/attempt/iterationだけ。goal、plan、notes、他レビューは渡さない。初見記録を確定した後、content reviewerへ記録とrequest、plan、根拠を渡し、問いへの答えと実際の読み取りの一致を確認させる。visual reviewerは初見担当と別コンテキストにし、machine QAの`manual_checks`を全件解決する。
+最初に`audience-reviewer`を新規コンテキストで起動する。渡すのは読者属性・delivery mode・閲覧条件・全ページPNG・run_id/fingerprint/attempt/iterationだけ。goal、plan、notes、他レビューは渡さない。初見記録を確定した後、content reviewerへ記録とrequest、plan、根拠を渡し、問いへの答えと実際の読み取りの一致を確認させる。visual reviewerは初見担当と別コンテキストにし、machine QAの`manual_checks`を全件解決する。
 
 - `audience-reviewer`: 完成画像だけで主題・根拠・到達点を読み取り、`audience-review.json`を固定する。
 - `content-reviewer`: 聞き手、論理、action title、根拠、仮説、notesを評価し、`content-review.json` を書く。
 - `visual-reviewer`: contact sheetでデッキ全体のリズムを確認後、全2倍PNGを1枚ずつ評価し、`visual-review.json` を書く。
 
-再レビューでは、前回の `audience-review.json`・`content-review.json`・`visual-review.json` を先に `.slide-work/review-history/attempt-<n>/` へ移し（`review.json` は動かさない。CLIが前回の回数を読むため。写しを履歴に置くのはよい）、新しい初見担当から見えないようにする。reviewerを起動する前に`<marp-slide-cli> prepare-review --root .`を実行し、その`artifact_fingerprint`と`review_attempt`を全reviewerへ渡す。初見・内容・視覚の3結果と、レンダラーが書いた `.slide-work/machine-qa.json` を `$CLAUDE_PLUGIN_ROOT/schemas/review.schema.json` が定めるrubric v4へ統合する。`content-review.json` のhard gates／scoresは`content_review`へ、`visual-review.json` のcontact sheet／page list／hard gates／scores／page findingsは`visual_review`へ写し、issuesとstrengthsは重複を除いてトップレベルへ集約する。中間reviewer用の`reviewer`など、schemaにないkeyを`review.json`へ持ち込まない。content reviewerが`needs_user`なら統合statusも`needs_user`、入力へアクセス不能なら`blocked`にする。
+再レビューでは、前回の `audience-review.json`・`content-review.json`・`visual-review.json` を先に `.slide-work/review-history/attempt-<n>/` へ移し（`review.json` は動かさない。CLIが前回の回数を読むため。写しを履歴に置くのはよい）、新しい初見担当から見えないようにする。reviewerを起動する前に`<marp-slide-cli> prepare-review --root .`を実行し、その`run_id`、`artifact_fingerprint`、`review_attempt`、`render_iteration`を全reviewerに渡して各独立ファイルと統合記録のトップレベルに記録する。`template_sha256` があるときは視覚担当だけにその値と `.slide-work/template.json` を追加で渡し、`template_check` を `visual_review` にそのまま転記する。初見担当にはテンプレート情報を渡さない。初見・内容・視覚の3結果と、レンダラーが書いた `.slide-work/machine-qa.json` を `$CLAUDE_PLUGIN_ROOT/schemas/review.schema.json` が定めるrubric v4へ統合する。`content-review.json` のhard gates／scoresは`content_review`へ、`visual-review.json` のcontact sheet／page list／hard gates／scores／page findingsは`visual_review`へ写し、issuesとstrengthsは重複を除いてトップレベルへ集約する。中間reviewer用の`reviewer`など、schemaにないkeyを`review.json`へ持ち込まない。content reviewerが`needs_user`なら統合statusも`needs_user`、入力へアクセス不能なら`blocked`にする。
 
 `machine-qa.json` の項目名は `review.json` の `machine_qa.checks` では次の名前になる: `page_count`→`slide_count`、`missing_assets`→`asset_integrity`、`overflow_and_clipping`→`overflow` と `clipping`、`informative_image_alt`→`alt_text`（ほかは同じ名前）。
 

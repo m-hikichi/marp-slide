@@ -13,7 +13,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, extname, relative, resolve } from "node:path";
+import { basename, dirname, extname, relative, resolve, sep as pathSeparator } from "node:path";
 import { platform } from "node:os";
 import sharp from "sharp";
 import {
@@ -32,7 +32,6 @@ import {
   hasMarpFrontmatter,
 } from "./security.js";
 import {
-  machineQaSummaryPath,
   writeMachineQa,
   type MachineQaReport,
 } from "./machine-qa.js";
@@ -625,13 +624,51 @@ function readPriorReviewState(manifestPath: string, sourcePath: string, runId: s
   }
 }
 
+// The temporary directory is a sibling of the destination, so the same relative base works in both.
+function setHtmlBase(file: string, source: string) {
+  const base = relative(dirname(file), dirname(source)).split(pathSeparator).map(encodeURIComponent).join("/") || ".";
+  const html = readFileSync(file, "utf8");
+  if (!/<head\b[^>]*>/i.test(html)) throw new Error("Marp HTML has no head");
+  writeFileSync(file, html.replace(/<head\b[^>]*>/i, head => head + '<base href="' + base + '/">'));
+}
+
+// Only retire unmodified files recorded by the previous render of this source.
+function obsoleteFiles(workspace: string, destination: string, source: Snapshot, stem: string, formats: MarpFormat[], inputs: string[]) {
+  const file = resolve(destination, "render-manifest.json");
+  if (!existsSync(file) || !lstatSync(file).isFile()) return [];
+  let previous: RenderManifest;
+  try {
+    previous = JSON.parse(readFileSync(file, "utf8"));
+  } catch (error) {
+    if (error instanceof SyntaxError) return [];
+    throw error;
+  }
+  if (previous?.source?.path !== source.path || !Array.isArray(previous.outputs)) return [];
+  const obsolete: string[] = [];
+  for (const format of ["pdf", "html", "pptx"] as const) {
+    if (formats.includes(format)) continue;
+    const name = stem + formatExtension(format);
+    const target = resolve(destination, name);
+    const entry = previous.outputs.find(item => item?.format === format && item.path === toWorkspaceRelative(workspace, target));
+    if (!entry || !existsSync(target) || !lstatSync(target).isFile() || sha256File(target) !== entry.sha256) continue;
+    assertDistinctPaths(target, inputs);
+    obsolete.push(name);
+  }
+  return obsolete;
+}
+
 // Keep the last complete set until all new files and checks have been produced.
-function publish(stage: string, destination: string) {
+function publish(stage: string, destination: string, obsolete: string[]) {
   const backup = mkdtempSync(resolve(dirname(stage), ".marp-backup-"));
+  const retired = obsolete.length ? mkdtempSync(resolve(destination, ".retired-")) : null;
   const changed: string[] = [];
   const names = readdirSync(stage).filter(name => name !== "render-manifest.json");
   names.push("render-manifest.json");
   try {
+    for (const name of obsolete) {
+      renameSync(resolve(destination, name), resolve(retired!, name));
+      changed.push(name);
+    }
     for (const name of names) {
       const target = resolve(destination, name);
       const old = resolve(backup, name);
@@ -649,10 +686,11 @@ function publish(stage: string, destination: string) {
   } catch (error) {
     for (const name of changed.reverse()) {
       const target = resolve(destination, name);
-      const old = resolve(backup, name);
+      const old = resolve(obsolete.includes(name) ? retired! : backup, name);
       if (name === "rendered-pages" || !existsSync(old)) rmSync(target, { recursive: true, force: true });
       if (existsSync(old)) renameSync(old, target);
     }
+    if (retired) rmSync(retired, { recursive: true });
     rmSync(backup, { recursive: true, force: true });
     throw error;
   }
@@ -681,7 +719,8 @@ export async function renderDeck(
   const destination = resolveWorkspacePath(workspace, input.output_dir ?? ".slide-work",
     "output_dir", { kind: "directory", mustExist: false });
   mkdirSync(destination, { recursive: true });
-  const lock = resolve(destination, ".render.lock");
+  const work = resolveWorkspacePath(workspace, ".slide-work", "shared work directory", { kind: "directory", mustExist: true });
+  const lock = resolve(work, ".render.lock");
   try {
     mkdirSync(lock);
   } catch (error) {
@@ -742,6 +781,7 @@ async function renderDeckUnlocked(
   const statePath = resolveWorkspacePath(workspace, ".slide-work/run-state.json", "state", { kind: "input", mustExist: false });
   const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : null;
   const runId = state?.run_id ?? null;
+  if (state?.completed || state?.status === "complete") throw new Error("Cannot render a completed run");
   if (state?.session_id && state.session_id !== (process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID)) throw new Error("Run belongs to another session. Use resume first.");
   const requestPath = findRequiredControlFile(workspace, destination, "request.yaml");
   const assetManifestPath = findRequiredControlFile(
@@ -847,6 +887,7 @@ async function renderDeckUnlocked(
     if (!existsSync(outputPath) || statSync(outputPath).size === 0) {
       throw new Error(`Marp did not create ${format} output`);
     }
+    if (format === "html") setHtmlBase(outputPath, sourcePath);
     outputs.push({ format, ...snapshot(workspace, outputPath) });
   }
 
@@ -909,6 +950,7 @@ async function renderDeckUnlocked(
       runner
     );
   }
+  if (temporaryQaHtml) setHtmlBase(temporaryQaHtml, sourcePath);
   const machineQaPath = resolve(outputDirectory, "machine-qa.json");
   let machineQa: MachineQaReport;
   try {
@@ -932,14 +974,15 @@ async function renderDeckUnlocked(
     if (item) item.path = toWorkspaceRelative(workspace, finalPath(resolve(workspace, item.path)));
   }
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { flag: "wx" });
-  if (state) {
-    const latest = JSON.parse(readFileSync(statePath, "utf8"));
-    if (latest.run_id !== runId || latest.session_id !== state.session_id) throw new Error("Run changed during render");
+  const obsolete = obsoleteFiles(workspace, destination, sourceSnapshot, deckStem, requestedFormats, protectedInputs);
+  const latest = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : null;
+  if (latest?.completed || latest?.status === "complete" || latest?.run_id !== state?.run_id || latest?.session_id !== state?.session_id) {
+    throw new Error("Run changed during render");
   }
-  publish(outputDirectory, destination);
+  publish(outputDirectory, destination, obsolete);
   return {
     manifest_path: toWorkspaceRelative(workspace, finalPath(manifestPath)),
-    machine_qa_path: machineQaSummaryPath(workspace, finalPath(machineQaPath)),
+    machine_qa_path: toWorkspaceRelative(workspace, finalPath(machineQaPath)),
     manifest,
     machine_qa: machineQa,
   };

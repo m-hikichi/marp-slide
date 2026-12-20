@@ -54,7 +54,13 @@ if command -v cygpath >/dev/null; then
   PLUGIN_ROOT=$(cygpath -m "$PLUGIN_ROOT")
   WORKSPACE=$(cygpath -m "$WORKSPACE")
 fi
-MSYS_NO_PATHCONV=1 exec docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+template_args=()
+if [[ ${1:-} == apply-template && -d "$HOME/.marp-slide/templates" ]]; then
+  library="$HOME/.marp-slide/templates"
+  if command -v cygpath >/dev/null; then library=$(cygpath -m "$library"); fi
+  template_args=(-e HOME=/templates-home -v "$library:/templates-home/.marp-slide/templates:ro")
+fi
+MSYS_NO_PATHCONV=1 exec docker run --rm "${template_args[@]}" --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
   -e CLAUDE_CODE_SESSION_ID -e CODEX_THREAD_ID --entrypoint node \
   -v "$PLUGIN_ROOT:/plugin:ro" \
   -v "$WORKSPACE:/workspace:$WORKSPACE_MODE" \
